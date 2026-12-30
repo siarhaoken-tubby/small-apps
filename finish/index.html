@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffb3c7">
+<title>One finish line</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#ffb3c7;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2);--check:repeating-conic-gradient(#23123d 0 25%,#fff8e1 0 50%)}
+.art{margin-bottom:6px}
+/* the thing itself, drawn as a runner's bib */
+.bib{position:relative;background:#fff8e1;border-radius:10px;padding:38px 20px 20px;margin:18px 0;box-shadow:7px 8px 0 #e8759a}
+.bib::before{content:"";position:absolute;inset:0 0 auto;height:20px;border-radius:10px 10px 0 0;background:var(--check) 0 0/20px 20px}
+.bib>i{position:absolute;width:13px;height:13px;border-radius:50%;background:#ffb3c7;box-shadow:inset 2px 2px 0 #cf557f}
+.bib>i:nth-of-type(1){top:30px;left:12px}.bib>i:nth-of-type(2){top:30px;right:12px}.bib>i:nth-of-type(3){bottom:12px;left:12px}.bib>i:nth-of-type(4){bottom:12px;right:12px}
+.bib.big{text-align:center;padding:48px 28px 34px}.bib.big h1{margin:0 0 10px}.bib.big p{margin:0;font-weight:700}
+.bib form{padding:0 4px 16px}.bib label:first-of-type{margin-top:8px}.bib input,.bib textarea{background:#fff}
+/* the next bit, on the tape between two posts */
+.tape{position:relative;margin:30px 0 22px;padding:0 14px}
+.tape::before,.tape::after{content:"";position:absolute;top:-14px;bottom:-14px;width:14px;background:#23123d;border-radius:7px 7px 0 0}.tape::before{left:0}.tape::after{right:0}
+.tape div{background:#fff8e1;padding:26px 16px;position:relative}
+.tape div::before,.tape div::after{content:"";position:absolute;left:0;right:0;height:14px;background:var(--check) 0 0/14px 14px}.tape div::before{top:0}.tape div::after{bottom:0}
+.tape h2{font-size:15px;margin:0 0 4px}.tape p{font-size:25px;line-height:1.22;font-weight:800;margin:0;white-space:pre-line}
+textarea.low{min-height:80px}
+.trail li{position:relative;padding:0 0 14px 34px}.trail li::before{content:"";position:absolute;left:2px;top:7px;width:20px;height:11px;border-radius:50%;background:#fff8e1;box-shadow:0 3px 0 #a83760}.trail li:nth-child(even)::before{left:9px}
+.trail time{display:block;font-size:15px}
+.shelf li{margin:0 0 20px}.shelf .on{border-bottom:12px solid #a83760;padding:8px 6px 0;display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:end}
+.shelf svg{width:62px;height:62px;display:block}.shelf .on div{padding-bottom:10px}.shelf b{font-size:20px;line-height:1.2;display:block}.shelf p{margin:4px 0 0;font-size:15px}.shelf .btns{display:flex;gap:4px 18px;flex-wrap:wrap}
+.links{display:flex;flex-wrap:wrap;gap:4px 18px}
+.note{background:#fff8e1;border-radius:14px;padding:12px 16px;margin:14px 0}
+[role=alert]{font-weight:700}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+const LEN = { thing: 90, who: 50, by: 10, next: 160, did: 160, then: 160, seed: 160, shown: 60, how: 240, say: 120 };
+const cut = (x, n) => typeof x === 'string' ? [...x].slice(0, n).join('') : '';
+const isDay = v => typeof v === 'string' && /^20\d\d-\d\d-\d\d$/.test(v) && !isNaN(new Date(v + 'T12:00'));
+const day = v => Lab.sayDay(v) + (v.slice(0, 4) === Lab.today().slice(0, 4) ? '' : ' ' + v.slice(0, 4));
+const cleanBits = b => (Array.isArray(b) ? b : []).filter(x => x && typeof x === 'object' && typeof x.t === 'string' && x.t.trim() && isDay(x.d)).slice(-300).map(x => ({ t: cut(x.t, 160), d: x.d }));
+const whom = w => !w.trim() || /^(me|myself)$/i.test(w.trim()) ? 'me' : w.trim();
+const you = w => whom(w) === 'me' ? 'you' : whom(w);
+const holes = '<i></i><i></i><i></i><i></i>';
+const PARCEL = '<svg viewBox="0 0 62 62" aria-hidden="true"><path fill="#f0532d" d="M8 22h46v40H8z"/><path fill="#c93a1a" d="M40 22h14v40H40z"/><path fill="#ffd23f" d="M26 22h9v40h-9zM4 14h54v10H4z"/><path fill="#ffd23f" d="M30 14q-16-2-14-9t14 9zM31 14q16-2 14-9t-14 9z"/></svg>';
+const BOAT = '<svg viewBox="0 0 62 62" aria-hidden="true"><path fill="#8a4b2a" d="M29 3h4v43h-4z"/><path fill="#fff8e1" d="M35 6q18 14 21 34H35z"/><path fill="#ffd23f" d="M27 12v28H8q6-17 19-28z"/><path fill="#f0532d" d="M2 44h58q-3 13-13 18H15Q5 57 2 44z"/><path fill="#c93a1a" d="M44 44h16q-3 13-13 18H36q8-6 8-18z"/><path fill="#fff8e1" d="M2 44h58l-1 5H3z"/></svg>';
+const trail = bits => { const li = b => `<li><time datetime="${b.d}">${esc(day(b.d))}</time>${esc(b.t)}</li>`, all = [...bits].reverse(); return `<ul class="trail">${all.slice(0, 5).map(li).join('')}</ul>${all.length > 5 ? `<details class="about" style="margin-top:0"><summary>Earlier bits</summary><ul class="trail" style="padding-top:8px">${all.slice(5).map(li).join('')}</ul></details>` : ''}`; };
+const shelfItem = s => ({ thing: s.thing, who: s.who, by: s.by, next: s.next, bits: s.bits });
+const clear = s => Object.assign(s, { on: false, thing: '', who: '', by: '', next: '', bits: [], did: '', then: '', seed: '', old: null, shown: '', how: '', say: '' });
+const close = (s, end) => { s.shelf.unshift({ ...shelfItem(s), end, shown: s.shown.trim(), how: s.how.trim(), d: Lab.today() }); s.shelf.length = Math.min(s.shelf.length, 50); clear(s); s.v = 'end'; };
+const bring = (s, i) => { const x = s.shelf[i]; if (!x || s.on) return; s.shelf.splice(i, 1); clear(s); Object.assign(s, { on: true, thing: x.thing, who: x.who, by: x.by, next: x.next, bits: x.bits, shown: x.shown, how: x.how, v: 'card' }); };
+const views = {
+  start: s => `${s.on ? '' : '<img class="art" src="art.svg" alt="">'}<h1>${s.on ? 'Change the details' : 'What are you going to finish?'}</h1>
+    ${s.on ? '' : '<p>One thing at a time. It can be small, late or a bit odd.</p>'}
+    <div class="bib">${holes}<form>
+      <label for="thing">I’m finishing</label><input id="thing" data-f="thing" maxlength="${LEN.thing}" value="${esc(s.thing)}" placeholder="the photo book" autocomplete="off">
+      <label for="who">It’s for</label><input id="who" data-f="who" maxlength="${LEN.who}" value="${esc(s.who)}" placeholder="a person, even me" autocomplete="off">
+      <label for="by">By, if there’s a day</label><input id="by" type="date" data-f="by" value="${esc(s.by)}" min="2020-01-01" max="2099-12-31">
+      <p role="alert" style="margin:12px 0 0">${esc(s.say)}</p>
+      <button class="go" data-a="${s.on ? 'keep' : 'name'}" style="width:100%">${s.on ? 'Save' : 'Next: the first small bit'}</button></form></div>
+    ${s.on ? '<button class="plain" data-a="card">Leave it as it was</button>' : ''}
+    ${!s.on && s.shelf.length ? '<button class="plain" data-a="shelf">Look at the shelf</button>' : ''}`,
+  next: s => `<h1>What’s the next small bit?</h1><p>Something you could start without thinking. “Find the box of photos” counts.</p>
+    <form><label for="next">The next bit</label><textarea id="next" class="low" data-f="next" maxlength="${LEN.next}">${esc(s.next)}</textarea>
+    <div class="stack"><button class="go" data-a="card">Put it on the tape</button></div></form>${s.old === null ? '' : '<button class="plain" data-a="unwrite">Leave it as it was</button>'}`,
+  card: s => {
+    const past = isDay(s.by) && s.by < Lab.today(), last = s.bits.at(-1), away = last && (Date.now() - new Date(last.d + 'T12:00')) > 14 * 864e5;
+    return `${away ? '<p class="note">Good to see you. It’s all where you left it.</p>' : ''}
+    <div class="bib big">${holes}<h1>${esc(s.thing)}</h1><p>for ${esc(whom(s.who))}${isDay(s.by) && !past ? `, by ${esc(day(s.by))}` : ''}</p></div>
+    ${past ? `<div class="note"><p>The day you picked was ${esc(day(s.by))}. A new one, or none at all?</p><div class="chips" style="margin:0"><button data-a="edit">Pick another day</button><button data-a="noday">No day</button></div></div>` : ''}
+    <section class="tape"><div><h2>The next bit</h2><p>${s.next.trim() ? esc(s.next.trim()) : 'Not written yet'}</p></div></section>
+    ${s.next.trim() ? '<p>Go and do it away from the screen. This will be here after.</p><div class="stack"><button class="go" data-a="bit">I did a bit</button><button data-a="rewrite">Change the next bit</button></div>' : '<div class="stack"><button class="go" data-a="rewrite">Write the next bit</button><button data-a="bit">I did a bit</button></div>'}
+    ${s.bits.length ? `<h2>Bits done so far</h2>${trail(s.bits)}` : ''}
+    <h2>When it’s time to stop</h2><div class="two"><button data-a="done">It’s done</button><button data-a="letgo">Let it go</button></div>
+    <div class="links"><button class="plain" data-a="edit">Change the details</button>${s.shelf.length ? '<button class="plain" data-a="shelf">Look at the shelf</button>' : ''}</div>`;
+  },
+  bit: s => `<h1>What did you do?</h1><form><label for="did">In your words</label><textarea id="did" class="low" data-f="did" maxlength="${LEN.did}">${esc(s.did)}</textarea>
+    <label for="then">And the next bit?</label><textarea id="then" class="low" data-f="then" maxlength="${LEN.then}" placeholder="Small enough to just start">${esc(s.then)}</textarea>
+    <div class="stack"><button class="go" data-a="save">Write it down</button>${s.next.trim() ? '<button type="button" data-a="same">The next bit is the same as before</button>' : ''}</div></form>
+    <p role="alert">${esc(s.say)}</p><button class="plain" data-a="card">Back</button>`,
+  rest: s => `<h1>That’s a bit done.</h1><p>${s.next.trim() ? 'Next time you open this, it starts here:' : 'The next bit can wait until you’re back.'}</p>
+    ${s.next.trim() ? `<section class="tape"><div><h2>The next bit</h2><p>${esc(s.next.trim())}</p></div></section>` : ''}
+    <p>You can put the phone down now.</p><div class="stack"><button data-a="card">Back to the card</button></div>`,
+  done: s => `<h1>You finished it.</h1><p><b>${esc(s.thing)}</b>, for ${esc(whom(s.who))}. It counts when someone sees it, even if that someone is you.</p>
+    <form><label for="shown">Who did you show it to?</label><input id="shown" data-f="shown" maxlength="${LEN.shown}" value="${esc(s.shown)}" placeholder="Nobody yet is fine too" autocomplete="off">
+    <label for="how">How was it?</label><textarea id="how" class="low" data-f="how" maxlength="${LEN.how}">${esc(s.how)}</textarea>
+    <div class="stack"><button class="go" data-a="shelve">Put it on the shelf</button></div></form><button class="plain" data-a="card">Not quite done yet</button>`,
+  letgo: s => `<h1>Let this one go?</h1><p><b>${esc(s.thing)}</b> doesn’t have to be finished to have been worth starting. Stopping on purpose is an ending too.</p>
+    <form><label for="how">Anything you’re keeping from it?</label><textarea id="how" class="low" data-f="how" maxlength="${LEN.how}" placeholder="Only if something comes to mind">${esc(s.how)}</textarea>
+    <div class="stack"><button class="go" data-a="release">Let it go</button></div></form><button class="plain" data-a="card">Keep it for now</button>`,
+  end: s => { const x = s.shelf[0]; return `<h1>${x.end === 'done' ? 'Finished.' : 'Let go.'}</h1>
+    <ul class="shelf"><li><div class="on">${x.end === 'done' ? PARCEL : BOAT}<div><b>${esc(x.thing)}</b></div></div></li></ul>
+    <p>${x.end === 'done' ? `That was one real thing, for ${esc(you(x.who))}. Nothing else to do here today.` : 'You have that bit of room back. No need to fill it today.'}</p>
+    <div class="stack"><button data-a="home">Start something new, when you’re ready</button><button data-a="shelf">Look at the shelf</button></div><button class="plain" data-a="bring" data-i="0">Actually, bring it back</button>`; },
+  shelf: s => `<h1>The shelf</h1>${s.gone ? '<p class="note" role="status">Taken off the shelf. <button class="plain" data-a="unremove">Put it back</button></p>' : ''}
+    ${s.shelf.length ? `<ul class="shelf">${s.shelf.map((x, i) => `<li><div class="on">${x.end === 'done' ? PARCEL : BOAT}<div><b>${esc(x.thing)}</b><p>${x.end === 'done' ? 'Finished' : 'Let go'} ${esc(day(x.d))}, for ${esc(whom(x.who))}.${x.end === 'done' && x.shown ? ` Shown to ${esc(x.shown)}.` : ''}</p>${x.how ? `<p>${esc(x.how)}</p>` : ''}</div></div>
+      <div class="btns">${s.on ? '' : `<button class="plain" data-a="bring" data-i="${i}" aria-label="Pick ${esc(x.thing)} up again">Pick it up again</button>`}<button class="plain" data-a="remove" data-i="${i}" aria-label="Take ${esc(x.thing)} off the shelf">Take it off the shelf</button></div></li>`).join('')}</ul>` : '<p>Nothing here just now.</p>'}
+    <div class="stack"><button class="go" data-a="home">${s.on ? 'Back to the card' : 'Back'}</button></div>`
+};
+Lab.app({
+  id: 'finish', title: 'One finish line',
+  about: 'A bet that side projects stall because there are too many, and because nobody is waiting for them. It helped if one thing got shown to one person, or if you let something go and felt lighter.',
+  fresh: () => ({ v: 'start', on: false, thing: '', who: '', by: '', next: '', bits: [], did: '', then: '', seed: '', old: null, shown: '', how: '', say: '', shelf: [], gone: null, was: null }),
+  views,
+  fix(s) {
+    for (const k in LEN) s[k] = cut(s[k], LEN[k]);
+    if (!isDay(s.by)) s.by = '';
+    s.say = ''; s.gone = null; s.bits = cleanBits(s.bits);
+    s.shelf = (Array.isArray(s.shelf) ? s.shelf : []).filter(x => x && typeof x === 'object' && typeof x.thing === 'string' && x.thing.trim()).slice(0, 50)
+      .map(x => ({ thing: cut(x.thing, LEN.thing), who: cut(x.who, LEN.who), by: isDay(x.by) ? x.by : '', next: cut(x.next, LEN.next), bits: cleanBits(x.bits), end: x.end === 'done' ? 'done' : 'let', shown: cut(x.shown, LEN.shown), how: cut(x.how, LEN.how), d: isDay(x.d) ? x.d : Lab.today() }));
+    const w = s.was; s.was = s.on === true && s.v === 'start' && w && typeof w === 'object' && cut(w.thing, 90).trim() ? { thing: cut(w.thing, LEN.thing), who: cut(w.who, LEN.who), by: isDay(w.by) ? w.by : '' } : null;
+    if (s.was && !s.thing.trim()) s.thing = s.was.thing;      // reloaded with the name half rewritten
+    s.old = s.on === true && typeof s.old === 'string' ? cut(s.old, LEN.next) : null; if (s.v !== 'next') { if (s.old && !s.next.trim()) s.next = s.old; s.old = null; }
+    s.on = s.on === true && !!s.thing.trim();
+    if (!Object.hasOwn(views, s.v)) s.v = 'start';
+    if (s.on) { if (['rest', 'end'].includes(s.v)) s.v = 'card'; }
+    else if (s.v !== 'shelf' && !(s.v === 'next' && s.thing.trim())) s.v = 'start';
+  },
+  actions: {
+    name(s) { if (!s.thing.trim()) { s.say = 'Give it a name first, even a rough one.'; return; } s.say = ''; s.on = true; s.v = 'next'; },
+    keep(s) { if (!s.thing.trim()) { s.say = 'It needs some kind of name.'; return; } s.say = ''; s.was = null; s.v = 'card'; },
+    edit(s) { s.was = { thing: s.thing, who: s.who, by: s.by }; s.v = 'start'; },
+    card(s) { if (s.v === 'start' && s.was) Object.assign(s, s.was); s.was = null; if (s.old && !s.next.trim()) s.next = s.old; s.old = null; s.say = ''; s.v = 'card'; },   // an emptied box keeps the bit that was there
+    noday(s) { s.by = ''; }, rewrite(s) { s.old = s.next; s.v = 'next'; }, unwrite(s) { s.next = s.old ?? s.next; s.old = null; s.v = 'card'; },
+    bit(s) { if (!s.then.trim() && (!s.did.trim() || s.did === s.seed)) s.did = s.seed = s.next; s.say = ''; s.v = 'bit'; }, same(s) { s.then = s.next; },
+    save(s) { if (!s.did.trim()) { s.say = 'A few words for what you did, so you can see it later.'; return; } s.bits.push({ t: s.did.trim(), d: Lab.today() }); s.next = s.then.trim(); s.did = s.then = s.say = ''; s.v = 'rest'; },
+    done(s) { s.v = 'done'; }, letgo(s) { s.v = 'letgo'; }, shelve(s) { close(s, 'done'); }, release(s) { close(s, 'let'); },
+    home(s) { s.gone = null; s.v = s.on ? 'card' : 'start'; }, shelf(s) { s.gone = null; s.v = 'shelf'; }, bring(s, i) { s.gone = null; bring(s, +i); },
+    remove(s, i) { s.gone = [+i, ...s.shelf.splice(+i, 1)]; }, unremove(s) { if (s.gone) s.shelf.splice(s.gone[0], 0, s.gone[1]); s.gone = null; }
+  }
+});
+}
+</script></body></html>

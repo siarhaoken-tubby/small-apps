@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#8fd0f5">
+<title>Look up</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#8fd0f5;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+.sun{display:grid;place-items:center;width:212px;height:212px;border-radius:50%;margin:20px auto;background:#ffd23f;color:#23123d;border:0;font-size:27px;line-height:1.12;font-weight:800;padding:24px;text-align:center;box-shadow:0 0 0 14px rgba(255,210,63,.35)}
+.sun.set{background:transparent;box-shadow:inset 0 0 0 3px #23123d;font-size:20px}
+/* one full screen, above everything */
+.veil{position:fixed;inset:0;z-index:9;background:#ffd23f;color:#23123d;display:grid;place-items:center;padding:28px;overflow:hidden}
+.veil h1{font-size:clamp(34px,11vw,60px);max-width:11em;margin:0;transition:opacity 1.2s}
+.veil button{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:transparent;color:transparent;display:flex;align-items:flex-end;justify-content:center;font-weight:500;font-size:16px;padding-bottom:calc(40px + env(safe-area-inset-bottom));transform:none}
+.veil button:focus-visible{outline-color:#7d7d7d;outline-offset:-8px}
+.veil{transition:background 1.6s}.veil.dark{background:#000}.veil.dark h1{opacity:0;visibility:hidden;transition:opacity 1.2s,visibility 0s 1.2s}.veil.dark button{color:#7d7d7d;transition:color 1.6s .6s}
+.veil.cut,.veil.cut *{transition:none}
+.ask{place-items:center stretch;background:#000;color:#d8d2e6}.ask>div{width:100%;max-width:400px;margin:auto}.ask button{position:static;height:auto;width:100%;border:2px solid #7d7d7d;border-radius:14px;color:#d8d2e6;display:block;padding:14px;font-size:17px;font-weight:700}.ask p{font-size:27px;font-weight:800;line-height:1.25;margin:0 0 22px}
+body.away{background:#000;overflow:hidden}body.away .top,body.away .about{display:none}
+.things{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.things button{background:#23123d;color:#fff8e1;border:0;border-radius:18px;min-height:128px;display:grid;justify-items:center;align-content:center;gap:10px;padding:12px}.things button:last-child{grid-column:1/-1;min-height:104px}.things svg{width:58px;height:58px}
+.hand{display:grid;gap:8px;margin:12px 0 24px}
+.hand button{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;text-align:left;width:100%;background:#fff8e1;border:0;border-radius:31px 14px 14px 31px;padding:9px 16px 9px 9px;color:#23123d;font-weight:500;min-height:62px}
+.hand i{width:44px;height:44px;border-radius:50%;background:#f0532d;box-shadow:inset 0 0 0 7px #f0532d,inset 0 0 0 40px #ffd9a0}.hand.right i{background:#2f7f9e;box-shadow:inset 0 0 0 7px #2f7f9e,inset 0 0 0 40px #d5effa}
+.hand b{display:block;font-size:15px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.veil,.veil *,.veil.dark h1,.veil.dark button{transition:none}}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+const SHOW = 6000, GAP = 60000, STALE = 600000;       // how long it shows, the wait for another, when an old one is forgotten
+const LOOK = [
+  // sounds
+  'What’s the quietest sound you can hear?', 'Find a sound that never stops.', 'Count three sounds behind you.', 'Which sound here is furthest away?', 'What is that hum, do you think?', 'Pick one voice. Hear its tune, not its words.', 'Wait for the next footsteps. Hard shoes or soft?', 'What would you hear here at four in the morning?',
+  // light
+  'Where is the light coming from?', 'Find the brightest thing that isn’t a screen.', 'Find your shadow, or somebody’s.', 'Look for a reflection you hadn’t noticed.', 'What colour is the ceiling, or the sky? Be exact.', 'Find two different whites.', 'Find something yellow. Now something yellower.', 'What will this spot look like in two hours?',
+  // things and places
+  'Look above the height you usually look.', 'Find something mended.', 'Find the oldest thing you can see.', 'What here was made by hand?', 'Find a number. Who put it there?', 'Which bit of this place gets touched the most?', 'Find something growing.', 'Look for a circle. Then another.', 'Who cleans this? When?', 'Find a mark and guess how it got there.', 'What’s the straightest line here?', 'Read one sign as if it were a poem.',
+  // hands and body
+  'Feel the air on the backs of your hands.', 'Rest your thumb on each finger in turn.', 'Which of your hands is warmer?', 'Let your shoulders drop. Now a little more.', 'Feel the floor through both your shoes.', 'Unclench your teeth.', 'Stand evenly on both feet. Which way do you lean?', 'Feel the edge of your sleeve. What’s it made of?', 'Stretch one hand as wide as it goes. Let go.', 'Put your weight in your heels. Then your toes.',
+  // breath
+  'Breathe out for longer than you breathe in.', 'Take one slow breath, right down to your belt.', 'What does the air smell of, really?', 'Three breaths. Count only the out ones.', 'Notice the tiny pause after you breathe out.',
+  // people, kindly and without staring
+  'Somebody near you is on their way home. Who?', 'Notice a colour someone chose this morning.', 'Who around here looks as if they know the way?', 'Could you hold the door for somebody?', 'Think of who last made you laugh. What was it?', 'Who’s at work here so that you can wait?', 'Give someone a bit more room.', 'Wish the next person past a good day, in your head.',
+  // memory
+  'What did you eat first today? Taste it again.', 'What was on the floor of your first bedroom?', 'Recall a door you used to open every day.', 'Say the names of three old neighbours.', 'What song did somebody at home always hum?', 'What’s the last thing you saw that was beautiful?', 'What did the sky do yesterday?', 'Remember the smell of a kitchen you miss.',
+  // imagination
+  'If this place were a ship, where’s the wheel?', 'A small bird has to live here. Where?', 'What was on this spot two hundred years ago?', 'Give the nearest object a first name.', 'What would a five-year-old ask about this?', 'Paint one wall, in your head. What colour?', 'Something is about to be funny. Find it.', 'If you had to hide a key here, where?'
+];
+const ICON = {
+  book: '<path fill="#ffd23f" d="M4 12q14-6 25 2v36q-11-7-25-2z"/><path fill="#e0a90c" d="M54 12q-14-6-25 2v36q11-7 25-2z"/>',
+  walk: '<path fill="#fff8e1" d="M12 6h15v26l20 7q6 2 6 9H12z"/><path fill="#f0532d" d="M10 48h45v7H10z"/><path stroke="#23123d" stroke-width="3" d="m28 24 7-3M29 32l7-4"/>',
+  game: '<path fill="#fff8e1" d="M6 18 30 6l24 12-24 12z"/><path fill="#e0d3ae" d="M6 18l24 12v24L6 42z"/><path fill="#c4b68c" d="M54 18 30 30v24l24-12z"/><g fill="#23123d"><ellipse cx="30" cy="18" rx="5" ry="3"/><circle cx="14" cy="30" r="3"/><circle cx="22" cy="44" r="3"/><circle cx="42" cy="36" r="3"/></g>',
+  make: '<path fill="#ffd23f" d="M8 6h15v46H8z"/><path fill="#e0a90c" d="M23 6h4v46h-4z"/><path stroke="#23123d" stroke-width="3" d="M8 14h7M8 22h10M8 30h7M8 38h10M8 46h7"/><path fill="#f0532d" d="M38 18h12v28l-6 9-6-9z"/><path fill="#fff8e1" d="M38 8h12v10H38z"/>',
+  friend: '<path fill="#fff8e1" d="M4 16h22v20a11 11 0 0 1-22 0z"/><path fill="#ffd9a0" d="M32 24h22v18a11 11 0 0 1-22 0z"/><path fill="#8a4b2a" d="M4 16h22v7H4zM32 24h22v7H32z"/><path d="M12 11q-3-4 0-8M20 11q-3-4 0-8M42 19q-3-4 0-8" stroke="#8fd0f5" stroke-width="3" fill="none"/>'
+};
+const THINGS = { book: ['A book', 'Enjoy the book.'], walk: ['A walk', 'Enjoy the walk.'], game: ['A game', 'Enjoy the game.'], make: ['Making something', 'Enjoy making it.'], friend: ['A friend', 'Enjoy the company.'] };
+const ASWITH = { book: 'with a book', walk: 'on a walk', game: 'with a game', make: 'making something', friend: 'with a friend' };
+// one for each finger, so there is something to count on
+const TEN = [
+  ['Thumb', 'Hear', 'What’s the quietest sound here?'], ['First finger', 'See', 'Look higher than you usually look.'], ['Middle finger', 'Touch', 'Feel the floor through both shoes.'], ['Ring finger', 'Smell', 'What does the air smell of, really?'], ['Little finger', 'Breathe', 'One long breath out.'],
+  ['Thumb', 'Remember', 'What did the sky do yesterday?'], ['First finger', 'Wonder', 'Who made that, and were they in a good mood?'], ['Middle finger', 'People', 'Who near you could use a bit more room?'], ['Ring finger', 'Somebody', 'Who do you hope is having a nice day?'], ['Little finger', 'Body', 'Shoulders down. Teeth apart.']
+];
+let timer = 0;
+const after = (ms, f) => { clearTimeout(timer); timer = setTimeout(f, Math.max(0, ms) + 20); };
+const since = t => Date.now() - t;
+let base = Date.now() - performance.now();             // moves only when the clock is changed, or the phone has slept
+/** If the clock was put back, move what we saved back with it. If that happened while this was closed, we can't know by how much. */
+const settle = s => {
+  const now = Date.now(), d = now - performance.now() - base; base += d;
+  if (d < -1500) { if (s.at) s.at += d; if (s.from) s.from += d; }
+  if (s.at > now) s.at = s.v === 'one' ? now - SHOW : 0;
+  if (s.from > now) { s.from = now - 4000; s.lost = true; }
+  if (s.v === 'back' && s.day !== Lab.today()) s.v = 'start';
+};
+const recent = s => since(s.at) >= 0 && since(s.at) < GAP;   // settle() has dealt with a clock put back
+const long = ms => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60), r = m % 60, p = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`; return m < 1 ? 'less than a minute' : [h && p(h, 'hour'), r && p(r, 'minute')].filter(Boolean).join(' and '); };
+const ages = t => since(t) > 18 * 36e5;                // a forgotten afternoon: a number of hours would mean nothing
+const views = {
+  start: s => { return recent(s)
+    ? `<h1>That was your one.</h1><p>“${esc(LOOK[s.i])}”</p><div class="sun set">Another in a minute, if you’re still waiting</div><p style="text-align:center">Your turn may have come. Phone away.</p>
+      <div class="stack"><button data-a="ten">Ten to know by heart</button><button data-a="choose">A long afternoon</button></div>`
+    : `<img class="art" src="art.svg" alt=""><h1>Waiting for something?</h1><p>You get one thing to notice. It stays for six seconds, then the screen goes dark.</p><button class="sun" data-a="one">Give me one</button>
+      <h2>Got longer?</h2><div class="stack"><button data-a="choose">A long afternoon</button><button data-a="ten">Ten to know by heart</button></div>`; },
+  one: s => `<div class="veil${since(s.at) >= SHOW ? ' dark cut' : ''}"><h1>${esc(LOOK[s.i])}</h1><button data-a="leave">tap to leave</button></div>`,
+  choose: () => `<h1>A long afternoon</h1><p>Pick one thing. The screen goes black and stays black. Tap it when you’re back, or if you want to know how long it’s been.</p>
+    <div class="things">${Object.entries(THINGS).map(([k, [n]]) => `<button data-a="off" data-i="${k}"><svg viewBox="0 0 58 58" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('')}</div>
+    <p class="small">You can lock the phone. It goes by the clock, so nothing is lost.</p><button class="plain" data-a="home">Back</button>`,
+  off: s => s.menu
+    ? `<div class="veil ask cut"><div><p role="status">${s.told ? (s.lost ? 'I can’t tell. The clock on this phone was put back.' : ages(s.from) ? 'More than a day.' : `It’s been ${long(since(s.from))}.`) : 'Still away?'}</p><div class="stack"><button data-a="again">Go dark again</button>${s.told ? '' : '<button data-a="tell">How long has it been?</button>'}<button data-a="back">I’m back</button></div></div></div>`
+    : `<div class="veil${since(s.from) >= 3500 || s.quiet ? ' dark cut' : ''}"><h1>${THINGS[s.what][1]}</h1><button data-a="menu" aria-label="Show the time and the way back"></button></div>`,
+  back: s => `<h1>Welcome back.</h1><p style="font-size:25px;line-height:1.3;font-weight:800">${s.lost ? `You were away ${ASWITH[s.what]}. The clock was put back, so I can’t say how long.` : ages(s.from) ? `You went off ${ASWITH[s.what]} on ${esc(Lab.sayDay(Lab.today(new Date(s.from))))}. However long it lasted, it was yours.` : `You were away ${ASWITH[s.what]} for ${long(s.took)}.`}</p><p>That’s all. Nothing to write down.</p><div class="stack"><button class="go" data-a="home">Done</button></div>`,
+  ten: s => `<h1>Ten to know by heart</h1><p>One for each finger, so the phone can stay in your pocket. ${s.cover ? 'Say each one to yourself, then tap to check.' : 'Learn the left hand first. That’s plenty for a bus stop.'}</p>
+    <button data-a="cover" aria-pressed="${s.cover}" style="width:100%">Cover them up</button>
+    ${[0, 5].map(o => `<h2>${o ? 'Right hand: inside' : 'Left hand: outside'}</h2><div class="hand${o ? ' right' : ''}">${TEN.slice(o, o + 5).map(([f, k, t], j) => { const i = o + j, on = !s.cover || s.peek === i; return `<button data-a="peek" data-i="${i}" aria-expanded="${on}"><i aria-hidden="true"></i><span><b>${f}: ${k.toLowerCase()}</b>${on ? t : 'Tap to check'}</span></button>`; }).join('')}</div>`).join('')}
+    <p>Know a few? Close this, and try one at the next red light, on foot.</p><div class="stack"><button class="go" data-a="home">Done</button></div>`
+};
+const lab = Lab.app({
+  id: 'look-up', title: 'Look up',
+  about: 'A bet that a phone comes out in a queue because the hands want something, and that one small thing to notice is enough. It helped if you put it away before the minute was up.',
+  fresh: () => ({ v: 'start', i: 0, at: 0, deck: [], from: 0, took: 0, lost: false, day: '', what: 'book', menu: false, told: false, quiet: false, cover: false, peek: -1 }),
+  views,
+  fix(s) {
+    const time = t => Number.isFinite(t) && t > 0 && t < 8e15 ? t : 0;
+    s.at = time(s.at); s.from = time(s.from); if (!LOOK[s.i] || !Number.isInteger(s.i)) { s.i = 0; s.at = 0; }
+    s.took = Number.isFinite(s.took) && s.took >= 0 ? s.took : 0;
+    s.deck = [...new Set(Array.isArray(s.deck) ? s.deck : [])].filter(n => Number.isInteger(n) && LOOK[n]);
+    if (!Object.hasOwn(THINGS, s.what)) s.what = 'book';
+    s.cover = s.cover === true; s.told = false; s.quiet = false; if (!TEN[s.peek]) s.peek = -1;
+    if (!Object.hasOwn(views, s.v) || (s.v === 'one' && since(s.at) > STALE) || (['off', 'back'].includes(s.v) && !s.from)) s.v = 'start';
+    s.lost = s.lost === true; settle(s);
+    s.menu = s.v === 'off';      // opened again: a black page with nothing on it would look broken
+  },
+  leave() { clearTimeout(timer); },
+  drawn(s, root) {
+    clearTimeout(timer);
+    const away = s.v === 'one' || s.v === 'off', veil = root.querySelector('.veil');
+    document.body.classList.toggle('away', away);
+    const tint = () => { document.querySelector('meta[name=theme-color]').content = !away ? '#8fd0f5' : veil.matches('.dark,.ask') ? '#000000' : '#ffd23f'; }; tint();
+    const fade = (key, ms) => { if (veil.classList.contains('dark')) return; const go = () => { settle(s); const left = ms - since(s[key]); if (left > 0) return after(left, go); veil.classList.add('dark'); tint(); veil.querySelector('button').focus({ preventScroll: true }); }; go(); };
+    if (s.v === 'one') fade('at', SHOW);
+    if (s.v === 'off' && !s.menu) fade('from', 3500);
+    if (s.v === 'start' && recent(s)) after(GAP - since(s.at), () => { settle(s); lab.draw(); });
+  },
+  actions: Object.fromEntries(Object.entries({
+    one(s) { if (recent(s)) return; if (!s.deck.length) s.deck = Lab.shuffle(LOOK.map((_, i) => i)).filter(i => i !== s.i); s.i = s.deck.pop(); s.at = Date.now(); s.v = 'one'; },
+    leave(s) { if (since(s.at) < 500) return false; s.v = 'start'; },       // ignore the second half of a double tap
+    choose(s) { s.v = 'choose'; }, ten(s) { s.v = 'ten'; s.peek = -1; }, home(s) { s.v = 'start'; },
+    off(s, k) { if (!Object.hasOwn(THINGS, k)) return; Object.assign(s, { what: k, from: Date.now(), lost: false, menu: false, told: false, quiet: false, v: 'off' }); },
+    menu(s) { if (since(s.from) < 500) return false; s.menu = true; s.told = false; }, again(s) { s.menu = false; s.quiet = true; }, tell(s) { s.told = true; },
+    back(s) { s.took = since(s.from); s.day = Lab.today(); s.v = 'back'; },
+    cover(s) { s.cover = !s.cover; s.peek = -1; }, peek(s, i) { s.peek = s.peek === +i ? -1 : +i; }
+  }).map(([k, f]) => [k, (s, ...rest) => { settle(s); return f(s, ...rest); }]))
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; const s = lab.state, was = s.v; settle(s); lab.save(); if (s.v !== was || ['one', 'start'].includes(s.v)) lab.draw(s.v !== was); });   // timers stall while the tab sleeps
+}
+</script></body></html>

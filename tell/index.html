@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#f4e3c1">
+<title>Tell it once</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#f4e3c1;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2);--red:#b33520}
+.ways{display:grid;gap:12px;margin:14px 0}.ways button{display:grid;grid-template-columns:74px 1fr;gap:16px;align-items:center;text-align:left;border:0;border-radius:18px;padding:16px;background:#b33520;color:#fff8e1;font-weight:500;line-height:1.35;font-size:16px}.ways button+button{background:#1f5a72}.ways b{display:block;font-size:21px;line-height:1.15;font-weight:800;margin-bottom:4px}.ways svg{width:74px;height:74px}
+/* the question, said by somebody */
+.say{position:relative;background:#b33520;color:#fff8e1;border-radius:22px;padding:22px 20px 24px;margin:12px 0 34px}.say::after{content:"";position:absolute;left:34px;bottom:-20px;border:solid transparent;border-width:22px 26px 0 0;border-top-color:#b33520}
+.say h1{margin:6px 0 0;font-size:clamp(27px,8vw,36px)}.say p{margin:0;font-weight:700;font-size:15px}
+.ruled{min-height:176px;line-height:32px;padding:6px 16px;border-width:2px;background:#fffdf3 repeating-linear-gradient(transparent 0 30px,#d9cba6 30px 32px) 0 6px/100% 32px local}
+/* the finished piece, on a sheet of paper */
+.sheet{background:#fffdf3;padding:22px 18px 28px;margin:16px 0 22px;box-shadow:6px 7px 0 #d9b98a;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 26px,calc(100% + 9px) 33px,calc(100% + 9px) calc(100% + 9px),0 calc(100% + 9px));position:relative}
+.sheet::after{content:"";position:absolute;top:0;right:0;width:26px;height:26px;background:linear-gradient(to top right,#d9b98a 50%,transparent 50%)}
+.sheet label{font-size:14px;color:#8f2a19;margin:12px 0 0}.sheet textarea{border:0;border-bottom:2px dotted #8b7f66;border-radius:0;background:transparent;padding:6px 2px;min-height:44px;resize:none;overflow:hidden;display:block}
+.sheet #ph{font-size:27px;font-weight:800;line-height:1.18}.sheet #pl{font-weight:800;font-size:19px;line-height:1.35}
+.sheet h2{margin:0 0 10px;font-size:23px}.sheet p{white-space:pre-line}.sheet p:last-child{margin:0;font-weight:800}
+/* a cue card */
+.cue{background:#1f5a72;color:#fff8e1;border-radius:18px;padding:18px 20px 22px;margin:12px 0;min-height:250px;display:grid;grid-template-rows:auto 1fr auto;gap:14px;box-shadow:6px 7px 0 #d9b98a}.cue h1{align-self:center;margin:0;font-size:clamp(30px,9vw,42px)}.cue p{margin:0;font-size:16px}.cue p:first-child{font-weight:700;font-size:15px}
+.film{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#23123d;border-radius:12px;padding:26px 12px;margin:14px 0;position:relative}
+.film::before,.film::after{content:"";position:absolute;left:10px;right:10px;height:10px;background:repeating-linear-gradient(90deg,#f4e3c1 0 12px,transparent 12px 24px)}.film::before{top:8px}.film::after{bottom:8px}
+.film button{padding:0 0 10px;border:0;border-radius:8px;overflow:hidden;background:#fff8e1;color:#23123d;font-size:15px;line-height:1.25;display:flex;flex-direction:column;text-align:left}.film button[aria-pressed=true]{background:#ffd23f;color:#23123d}.film svg{width:100%;display:block;margin-bottom:8px}.film span{padding:0 10px}.film em{font-style:normal;font-weight:500;padding:4px 10px 0;margin-top:auto}
+.film button:focus-visible{outline-color:#ffd23f}
+.kept li{background:#fffdf3;border-radius:4px 16px 4px 4px;padding:14px 16px 6px;margin:0 0 12px;box-shadow:4px 5px 0 #d9b98a}.kept b{display:block;font-size:18px;line-height:1.25}.kept small{display:block}.links{display:flex;flex-wrap:wrap;gap:0 18px}
+blockquote{margin:16px 0;padding:0 0 0 18px;border-left:7px solid #b33520;font-size:26px;line-height:1.25;font-weight:800;white-space:pre-line}
+[role=alert]{font-weight:700}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+const MAX = 8, LONG = 1200, SHORT = 240;
+const ASK = [
+  ['Who was there?', 'Me and two new starters, on a wet Tuesday.'], ['What was stuck?', 'Nobody would say they were lost.'], ['What did you say or do first?', 'I said I didn’t get it either.'],
+  ['What changed on someone’s face, or in the room?', 'One of them laughed and put her pen down.'], ['What happened after that?', 'We drew it on the back of a menu.'], ['What would you tell someone trying it?', 'Go first with the thing you don’t know.'], ['Who should hear this?', 'A name, or a kind of person']
+];
+// Their answers only, each as its own sentence. Nothing is added but capital letters and a full stop.
+const SHORT_FORM = /(?:^|[\s(“"‘'])(?:(?:dr|mr|mrs|ms|mdm|prof|st|vs|etc|jr|sr|approx|dept|assoc|govt|est|incl)\.|e\.g\.|i\.e\.|a\.m\.|p\.m\.|[A-HJ-Z]\.)$/iu, HAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+/** Splits after a real sentence end. The pieces join back into exactly the same text. */
+const sentences = t => {
+  const out = []; let from = 0;
+  for (const m of t.matchAll(/([。！？]+[」』”’）]*\s*)|([.!?…]+)([\p{Pe}\p{Pf}"'”’]*)\s+/gu)) {
+    const to = m.index + m[0].length, upTo = t.slice(from, m.index + (m[2] || '').length), next = t.slice(to).replace(/^[“"‘'(]+/, '');
+    if (to >= t.length) break;
+    if (m[2] === '.' && (SHORT_FORM.test(upTo) || (/(?:^|[\s(])(?:no|min|max|fig|vol|ch|tel|ext|pp)\.$/i.test(upTo) && /^\d/.test(next)))) continue;
+    if (m[2] && (m[3] || /^(\.\.|…)/.test(m[2])) && !/^[\p{Lu}\p{N}]/u.test(next)) continue;      // “Is that it?” he said. Or a trailing off... and on
+    out.push(t.slice(from, to)); from = to;
+  }
+  return [...out, t.slice(from)].filter(Boolean);
+};
+const capital = t => t.replace(/^([“"‘'(]*)([a-z])(\S*)/, (all, open, c, rest) => /^[A-Z]/.test(rest) || /[/@]|\.\p{L}/u.test(rest) ? all : open + c.toUpperCase() + rest);   // not iPhone, a link or e.g.
+const lettered = t => sentences(t).map(capital).join('').replace(/(^|\s)([“"‘'(]*)i(?=(?:['’](?:m|d|ve|ll))?[.,;:!?…"”’]*(?:\s|$))/g, '$1$2I');
+const sentence = line => {
+  let t = line.replace(/\s+/g, ' ').trim(); if (!t) return ''; t = lettered(t);
+  if (/[.!?…。！？～][\p{Pe}\p{Pf}"'”’]*$/u.test(t) || /\p{Extended_Pictographic}[\uFE0F\u200D\p{Emoji_Modifier}]*$/u.test(t)) return t;
+  t = t.replace(/[\s,;:，、；：–—-]+$/u, ''); if (!t) return '';
+  return t + (HAN.test([...t.replace(/[\p{Pe}\p{Pf}"'”’]+$/u, '')].at(-1) || '') ? '。' : '.');
+};
+const join = parts => parts.flatMap(x => x.split('\n')).map(sentence).filter(Boolean).reduce((a, b) => a + (!a || /[。！？][」』”’）]*$/.test(a) ? '' : ' ') + b, '');
+const LINE = 64;
+const bare = t => { t = t.trim(); return /(\.\.|…)$/.test(t) || SHORT_FORM.test(t) ? t : t.replace(/[.。]$/u, ''); };
+const solid = t => t.split(/\s+/).length > 2 || (t.match(/\p{Script=Han}/gu) || []).length > 3;
+const trimmed = t => {                                   // the last resort: stop at a natural break if there is one
+  const c = [...t].slice(0, LINE - 2).join(''), stop = [...c.matchAll(/[,;:，、；]\s*|\s(?=(?:and|but|so|because|then|which|when|while)\s)/g)].map(m => m.index).filter(i => i > 14).at(-1);
+  return (stop ? c.slice(0, stop) : c.includes(' ') ? c.replace(/\s+\S*$/, '') : c) + '…';
+};
+/** Lines of theirs that could be the headline, best first. A whole short sentence always beats a cut one. */
+const heads = a => {
+  const by = [2, 3, 1, 5, 4, 0].map(i => a[i].split('\n').map(sentence).filter(Boolean).flatMap(sentences).map(bare).filter(Boolean)), fits = t => [...t].length <= LINE, good = t => fits(t) && solid(t), did = by.slice(0, 5), who = by[5];
+  const whole = [...did.map(l => l[0]).filter(t => t && good(t)), ...did.flatMap(l => l.slice(1)).filter(good), ...who.filter(good), ...by.flat().filter(fits)];
+  return [...new Set(whole.length ? whole : by.map(l => l[0]).filter(Boolean).map(trimmed))];
+};
+const build = a => ({ ph: heads(a)[0] || '', p1: join([a[0], a[1]]), p2: join([a[2], a[3]]), p3: join([a[4]]), pl: join([a[5]]) });
+const PIECE = [['ph', 'Headline'], ['p1', 'First'], ['p2', 'Then'], ['p3', 'After that'], ['pl', 'One line to pass on']];
+const CUES = [
+  ['Is it all right if I record you?', 'Say who will see it. If they change their mind later, that’s fine too.'],
+  ['What did you have for breakfast?', 'This one is for the sound. Listen back to a few seconds.'],
+  ['What do you do here, most days?', 'Easy facts first. Nod, and stay quiet while they talk.'],
+  ['Tell me about one day you still think about.', 'One day, not every day. If it comes out general, ask which day.'],
+  ['Where were you standing?', 'Small details bring the rest back.'],
+  ['What was worrying you just then?', 'Count to three before you speak. The next bit is often the good bit.'],
+  ['What did you do first?', 'Ask for the actual words, if there were any.'],
+  ['How did you know something had changed?', 'You’re after something they saw or heard.'],
+  ['What do people get wrong about this?', 'Let them be cross about it, if they are.'],
+  ['What would you say to someone starting out?', 'Ask them to say it to that person, not to you.'],
+  ['What should I have asked you?', 'Then keep recording for ten more seconds.']
+];
+const pic = (bg, d) => `<svg viewBox="0 0 160 90" aria-hidden="true"><path fill="${bg}" d="M0 0h160v90H0z"/>${d}</svg>`;
+const SHOTS = [
+  ['Their hands, working', pic('#f0a58f', '<path fill="#b33520" d="M0 74h160v16H0z"/><path fill="#fff8e1" d="M52 66h66v8H52z"/><path fill="#1f5a72" d="M0 34h26v34H0zM160 34h-26v34h26z"/><path stroke="#8a4b2a" stroke-width="11" stroke-linecap="round" d="M30 42h34M30 50h40M30 59h32M36 40l24-10"/><path stroke="#6d3719" stroke-width="11" stroke-linecap="round" d="M130 44h-30M130 53h-36M130 61h-28M124 40l-20-10"/><path stroke="#ffd23f" stroke-width="7" d="M100 10 78 66"/><path fill="#23123d" d="m75 65 7 2-6 6z"/>')],
+  ['The whole room', pic('#bfe0ea', '<path fill="#8bbccb" d="M0 66h160v24H0z"/><path fill="#fff8e1" d="M18 14h36v30H18z"/><path fill="#ffd23f" d="M21 17h14v24H21zM37 17h14v24H37z"/><path fill="#b33520" d="M92 46h48v8H92zM96 54h5v20h-5zM131 54h5v20h-5z"/><path fill="#23123d" d="M62 34h12v34H62z"/><circle cx="68" cy="27" r="7" fill="#8a4b2a"/>')],
+  ['Their face, listening', pic('#ffd23f', '<path fill="#1f5a72" d="M36 90q4-26 44-26t44 26z"/><circle cx="80" cy="40" r="27" fill="#a8623a"/><path fill="#23123d" d="M52 38q0-29 28-29t28 29q-8-14-28-14T52 38z"/><path stroke="#23123d" stroke-width="3" stroke-linecap="round" d="M69 41h4M87 41h4M74 54q6 3 12 0" fill="none"/>')],
+  ['A pause. Don’t stop recording', pic('#1f5a72', '<circle cx="80" cy="45" r="30" fill="#fff8e1"/><path fill="#b33520" d="M68 30h9v30h-9zM83 30h9v30h-9z"/>')],
+  ['The thing they use most', pic('#d9c2f0', '<path fill="#8f6fb8" d="M0 66h160v24H0z"/><path fill="#fff8e1" d="M54 28h42v44H54z"/><path fill="#e0d3ae" d="M84 28h12v44H84z"/><path d="M96 38h12v20H96" fill="none" stroke="#fff8e1" stroke-width="7"/><path stroke="#b33520" stroke-width="4" d="M54 42h42"/>')],
+  ['Coming through the door', pic('#f4c9a0', '<path fill="#8a4b2a" d="M52 6h56v84H52z"/><path fill="#fff8e1" d="M59 13h42v77H59z"/><path fill="#1f5a72" d="M70 42h20v26H70zM71 68h8v22h-8zM82 68h8v22h-8z"/><circle cx="80" cy="33" r="8" fill="#6d3719"/>')],
+  ['Over their shoulder', pic('#bfe0ea', '<path fill="#fff8e1" d="M66 20h70v46H66z"/><path stroke="#23123d" stroke-width="4" d="M76 33h48M76 43h40M76 53h30"/><path fill="#23123d" d="M0 90V60q26-14 54 4l10 26z"/><circle cx="26" cy="38" r="21" fill="#6d3719"/><path fill="#160a29" d="M4 36a22 22 0 0 1 44-2q-20-6-44 2z"/>')],
+  ['What’s on the wall', pic('#a9cf9b', '<path fill="#fff8e1" d="M20 18h42v32H20z"/><path fill="#f0532d" d="m25 46 13-18 9 11 5-5 6 12z"/><path fill="#ffd23f" d="M78 12h26v30H78z"/><path fill="#fff8e1" d="M116 22h28v40h-28zM74 52h32v24H74z"/><path stroke="#23123d" stroke-width="3" d="M121 32h18M121 40h18M121 48h10M80 60h20M80 67h12"/>')],
+  ['Their feet, going somewhere', pic('#c9bda0', '<path fill="#8b7f66" d="M0 70h160v20H0z"/><path fill="#23123d" d="M48 0h20l-4 50 22 8q5 2 4 10H44zM96 0h18l12 44 18 2q6 2 5 9l-38 6z"/><path fill="#f0532d" d="M42 66h50v7H42zM112 58l38-6 1 6-38 7z"/>')],
+  ['Ten seconds of just the room', pic('#23123d', '<g fill="#ffd23f"><path d="M20 38h7v14h-7zM33 28h7v34h-7zM46 40h7v10h-7zM59 20h7v50h-7zM72 34h7v22h-7zM85 24h7v42h-7zM98 40h7v10h-7zM111 30h7v30h-7zM124 38h7v14h-7zM137 42h7v6h-7z"/></g>')]
+];
+const cut = (x, n) => typeof x === 'string' ? x.slice(0, n).replace(/[\uD800-\uDBFF]$/, '') : '';
+const isDay = v => typeof v === 'string' && /^20\d\d-\d\d-\d\d$/.test(v) && !isNaN(new Date(v + 'T12:00'));
+const answers = s => ASK.map((_, i) => s['a' + i]);
+const pieceOf = s => Object.fromEntries(PIECE.map(([k]) => [k, s[k]]));
+const same = (a, b) => PIECE.every(([k]) => a[k] === b[k]);
+const hasPiece = x => PIECE.some(([k]) => x[k].trim());
+const text = x => x.kind === 'me' ? PIECE.map(([k]) => x[k].trim()).filter(Boolean).join('\n\n') || x.a.slice(0, 6).map(sentence).filter(Boolean).join('\n')
+  : [x.who.trim() && `Talking to ${x.who.trim()}`, x.line.trim() && `The line that mattered:\n${x.line.trim()}`, x.shots.some(Boolean) && `Shots I have:\n${SHOTS.filter((_, i) => x.shots[i]).map(([n]) => '- ' + n).join('\n')}`].filter(Boolean).join('\n\n');
+const name = x => x.kind === 'me' ? x.ph.trim() || heads(x.a)[0] || 'No headline yet' : x.who.trim() ? `Talking to ${x.who.trim()}` : 'Somebody’s story';
+const blank = () => ({ cur: '', kind: 'me', a0: '', a1: '', a2: '', a3: '', a4: '', a5: '', a6: '', ph: '', p1: '', p2: '', p3: '', pl: '', auto: null, edited: false, who: '', line: '', shots: SHOTS.map(() => false), from: '', step: 0, say: '', gone: null });
+const byHand = x => !!x.auto && (PIECE.slice(1).some(([k]) => x[k] !== x.auto[k]) || !(x.ph === x.auto.ph || heads(x.a).includes(x.ph)));
+// Puts the answers onto the page again, keeping a headline they picked if it's still one of theirs.
+const rebuild = s => { const now = build(answers(s)), ph = s.auto && !s.edited && heads(answers(s)).includes(s.ph) ? s.ph : now.ph; Object.assign(s, now, { ph, auto: now, edited: false }); };
+const answered = s => answers(s).slice(0, 6).some(t => t.trim());
+/** Go to the page. Only a page edited by hand, with answers changed since, needs a decision. */
+const toPage = s => { const now = answered(s) ? build(answers(s)) : null; if (now && s.edited && s.auto && !same(now, s.auto)) { s.v = 'clash'; return; } if (now && !s.edited) rebuild(s); s.v = 'piece'; };
+// The one being worked on is written into the list as you type, so there is never an unsaved draft.
+const keep = s => {
+  if (!s.cur) return; if (s.kind === 'me' && s.auto && !s.edited && answered(s)) rebuild(s);
+  const i = s.kept.findIndex(x => x.id === s.cur), x = s.kind === 'me' ? { a: answers(s), ...pieceOf(s), auto: s.auto, edited: s.edited } : { who: s.who, line: s.line, shots: [...s.shots] };
+  if (i < 0 && !(s.kind === 'me' ? [...x.a, ...Object.values(pieceOf(s))].some(t => t.trim()) : x.who.trim() || x.line.trim() || x.shots.some(Boolean))) return;
+  const full = { id: s.cur, kind: s.kind, step: s.v === 'ask' || s.v === 'cards' ? s.step : i < 0 ? 0 : s.kept[i].step, d: i < 0 ? Lab.today() : s.kept[i].d, ...x };
+  if (i < 0) s.kept = [full, ...s.kept].slice(0, MAX); else s.kept[i] = full;
+};
+const begin = (s, kind) => { Object.assign(s, blank(), { kind, cur: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: kind === 'me' ? 'ask' : 'cards' }); };
+const load = (s, x) => { Object.assign(s, blank(), { cur: x.id, kind: x.kind }); if (x.kind === 'me') { x.a.forEach((t, i) => { s['a' + i] = t; }); Object.assign(s, Object.fromEntries(PIECE.map(([k]) => [k, x[k]])), { auto: x.auto, edited: x.edited }); s.step = Math.min(x.step, ASK.length - 1); if (x.auto || hasPiece(x)) toPage(s); else s.v = 'ask'; } else { Object.assign(s, { who: x.who, line: x.line, shots: [...x.shots], step: Math.min(x.step, CUES.length - 1), v: 'cards' }); } };
+const MIC = '<svg viewBox="0 0 74 74" aria-hidden="true"><path fill="#fff8e1" d="M6 8h62v40H34L18 64V48H6z"/><path stroke="#b33520" stroke-width="5" d="M16 21h42M16 34h28"/></svg>';
+const CAM = '<svg viewBox="0 0 74 74" aria-hidden="true"><path fill="#fff8e1" d="M4 26h46v34H4z"/><path fill="#ffd23f" d="m50 40 20-12v30L50 46z"/><circle cx="17" cy="17" r="11" fill="#ffd23f"/><circle cx="38" cy="15" r="13" fill="#fff8e1"/><circle cx="17" cy="17" r="4" fill="#1f5a72"/><circle cx="38" cy="15" r="4" fill="#1f5a72"/><circle cx="14" cy="36" r="4" fill="#d2452f"/></svg>';
+const lineField = s => `<label for="line">The line that mattered</label><textarea id="line" data-f="line" maxlength="${LONG}" placeholder="Their words, as near as you can get">${esc(s.line)}</textarea>`;
+const views = {
+  start: s => `<img class="art" src="art.svg" alt=""><h1>Tell it once</h1><p>Some things feel too ordinary to explain. Get asked, and they turn into a story.</p>
+    <div class="ways"><button data-a="new" data-i="me">${MIC}<span><b>Something I did</b>Seven short questions, then your words on one page.</span></button><button data-a="new" data-i="them">${CAM}<span><b>Someone else’s story</b>Questions to ask them, and what to film.</span></button></div>
+    ${s.gone ? '<p role="status">Deleted. <button class="plain" data-a="undo">Bring it back</button></p>' : ''}
+    ${s.kept.length ? `<h2>Yours</h2><ul class="kept">${s.kept.map(x => `<li><b>${esc(name(x))}</b><small>${esc(Lab.sayDay(x.d))}</small><div class="links"><button class="plain" data-a="open" data-i="${esc(x.id)}" aria-label="Open ${esc(name(x))}">Open</button><button class="plain" data-a="copy" data-i="${esc(x.id)}">Copy</button><button class="plain" data-a="del" data-i="${esc(x.id)}" aria-label="Delete ${esc(name(x))}">Delete</button></div></li>`).join('')}</ul>${s.kept.length >= MAX ? `<p class="small">That’s ${MAX}, which is all this keeps. A new one takes the place of “${esc(name(s.kept.at(-1)))}”, so copy that first if you want it.</p>` : ''}`
+    : `<h2>What comes out</h2><p class="sample">A made-up example.</p><div class="sheet"><h2>I said I didn’t get it either</h2><p>Me and two new starters, on a wet Tuesday. Nobody would say they were lost.</p><p>I said I didn’t get it either. One of them laughed and put her pen down.</p><p>We drew it on the back of a menu.</p><p>Go first with the thing you don’t know.</p></div>`}`,
+  ask: s => { const i = s.step, last = i === ASK.length - 1; return `<div class="say"><p>Question ${i + 1} of ${ASK.length}</p><h1 id="q">${ASK[i][0]}</h1></div>
+    <form>${last ? `<input id="a6" data-f="a6" aria-labelledby="q" maxlength="${SHORT}" value="${esc(s.a6)}" placeholder="${ASK[i][1]}" autocomplete="off">` : `<textarea id="a${i}" class="ruled" data-f="a${i}" aria-labelledby="q" maxlength="${LONG}" placeholder="${ASK[i][1]}">${esc(s['a' + i])}</textarea>`}
+    <p class="small" style="margin-top:8px">${i ? last ? 'This won’t go in the story. It’s so you know who to tell.' : 'Say it the way you’d say it out loud. Skip it if nothing comes.' : 'Think of one time it happened, not every time. The microphone on your keyboard works well here.'}</p>
+    <p role="alert">${esc(s.say)}</p><div class="stack"><button class="go" data-a="next">${last ? 'Put it together' : 'Next'}</button></div></form>
+    <div class="links">${i ? '<button class="plain" data-a="prev">Back</button>' : ''}${s.auto ? '<button class="plain" data-a="topage">Go to the page</button>' : ''}<button class="plain" data-a="home">Leave it for now</button></div>`; },
+  clash: () => `<h1>Your answers have changed</h1><p>You also edited the page by hand, so it hasn’t been touched. Which should win?</p><div class="stack"><button class="go" data-a="mine">Keep the page as I edited it</button><button data-a="redo">Build it again from my answers</button></div>`,
+  piece: s => `<h1>Here it is, in your words</h1><p>Tap any line to change it.</p>
+    <div class="sheet">${PIECE.map(([k, l]) => `<label for="${k}">${l}</label><textarea id="${k}" data-f="${k}" rows="1" maxlength="4000">${esc(s[k])}</textarea>`).join('')}</div>
+    <div class="stack"><button class="go" data-a="copythis">Copy it</button>${heads(answers(s)).length > 1 ? '<button data-a="head">Try another headline</button>' : ''}<button data-a="end">I’m happy with it</button></div><button class="plain" data-a="answers">Back to my answers</button>`,
+  end: s => `<h1>${s.a6.trim() ? 'Now go and tell it' : 'It’s written. Now say it'}</h1>${s.a6.trim() ? `<p>You said this should be heard by:</p><blockquote>${esc(s.a6.trim())}</blockquote>` : ''}${s.pl.trim() ? `<p>If you only get one sentence in, make it this:</p><blockquote>${esc(s.pl.trim())}</blockquote>` : ''}
+    <p>It’s kept here, and you don’t need the page to tell it. You were there.</p><div class="stack"><button class="go" data-a="home">Done</button><button data-a="topiece">Back to the page</button></div>`,
+  cards: s => { const i = s.step; return `<div class="cue"><p>Card ${i + 1} of ${CUES.length}</p><h1>${CUES[i][0]}</h1><p>${CUES[i][1]}</p></div>
+    <div class="two"><button data-a="prev" ${i ? '' : 'disabled'}>Back</button>${i < CUES.length - 1 ? '<button class="go" data-a="next">Next card</button>' : '<button class="go" data-a="shots">What to film</button>'}</div>
+    ${i ? '' : `<label for="who">Who are you talking to?</label><input id="who" data-f="who" maxlength="60" value="${esc(s.who)}" placeholder="Only if it helps you find this later" autocomplete="off">`}
+    ${i > 1 ? lineField(s) : ''}
+    <div class="links">${i < CUES.length - 1 ? '<button class="plain" data-a="shots">What to film</button>' : ''}<button class="plain" data-a="wrap">We’ve finished</button></div>
+    ${i ? '' : '<p class="small">Keep this phone in your hand and film with another one, or use these as cards before you start.</p><button class="plain" data-a="home">Leave it for now</button>'}`; },
+  shots: s => `<h1>Ten things to film</h1><p>A few seconds of each. Tick what you have. Five is plenty.</p><div class="film">${SHOTS.map(([n, d], i) => `<button data-a="shot" data-i="${i}" aria-pressed="${s.shots[i]}">${d}<span>${n}</span><em>${s.shots[i] ? '✓ Got it' : 'Not yet'}</em></button>`).join('')}</div>
+    <div class="stack"><button class="go" data-a="wrap">We’ve finished</button><button data-a="cards">Back to the questions</button></div>`,
+  wrap: s => `<h1>What stayed with you?</h1><p>One line, before you forget how they said it.</p>${lineField(s)}<div class="stack"><button class="go" data-a="out">Done</button><button data-a="copythis">Copy my notes</button></div><div class="links"><button class="plain" data-a="cards">The questions</button><button class="plain" data-a="shots">What to film</button></div>`,
+  out: s => `<h1>That’s a story kept.</h1>${s.line.trim() ? `<blockquote>${esc(s.line.trim())}</blockquote>` : ''}<p>Thank ${s.who.trim() ? esc(s.who.trim()) : 'them'}, and show them first before anyone else sees it.</p><div class="stack"><button class="go" data-a="home">Finish</button></div>`
+};
+const HOME = ['me', 'them'], OWN = { me: ['ask', 'clash', 'piece', 'end'], them: ['cards', 'shots', 'wrap', 'out'] };
+const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+const lab = Lab.app({
+  id: 'tell', title: 'Tell it once',
+  about: 'A bet that good work goes untold because explaining it feels unnatural, and that being asked is easier than writing. It helped if one person heard the story who wouldn’t have.',
+  fresh: () => ({ v: 'start', ...blank(), kept: [] }),
+  views,
+  fix(s) {
+    const shots = x => SHOTS.map((_, i) => Array.isArray(x) && x[i] === true), step = (n, k) => Number.isInteger(n) && n >= 0 ? Math.min(n, (k === 'me' ? ASK : CUES).length - 1) : 0;
+    const auto = x => x && typeof x === 'object' ? Object.fromEntries(PIECE.map(([k]) => [k, cut(x[k], 4000)])) : null, ids = new Set();
+    s.kept = (Array.isArray(s.kept) ? s.kept : []).filter(x => x && typeof x === 'object' && HOME.includes(x.kind) && /^[a-z0-9]{1,24}$/.test(x.id) && !ids.has(x.id) && ids.add(x.id)).slice(0, MAX).map(x => ({ id: String(x.id), kind: x.kind, step: step(x.step, x.kind), d: isDay(x.d) ? x.d : Lab.today(),
+      ...(x.kind === 'me' ? { a: ASK.map((_, i) => cut(Array.isArray(x.a) ? x.a[i] : '', LONG)), ...auto(x), auto: auto(x.auto) } : { who: cut(x.who, 60), line: cut(x.line, LONG), shots: shots(x.shots) }) }));
+    s.kept.forEach(x => { if (x.kind === 'me') x.edited = byHand(x); });
+    ASK.forEach((_, i) => { s['a' + i] = cut(s['a' + i], LONG); }); PIECE.forEach(([k]) => { s[k] = cut(s[k], 4000); });
+    s.who = cut(s.who, 60); s.line = cut(s.line, LONG); s.shots = shots(s.shots); s.auto = auto(s.auto); s.edited = s.auto ? byHand({ ...pieceOf(s), auto: s.auto, a: answers(s) }) : hasPiece(s); s.kind = HOME.includes(s.kind) ? s.kind : 'me'; s.step = step(s.step, s.kind); s.say = ''; s.gone = null;
+    s.cur = /^[a-z0-9]{1,24}$/.test(s.cur) && typeof s.cur === 'string' ? s.cur : '';
+    if (!Object.hasOwn(views, s.v) || !s.cur || !OWN[s.kind].includes(s.v)) s.v = 'start';
+    if (['end', 'out'].includes(s.v)) s.v = 'start';
+  },
+  typed(s, f, el) { if (el.closest('.sheet')) { grow(el); s.edited = !s.auto || byHand({ ...pieceOf(s), auto: s.auto, a: answers(s) }); } s.say = ''; keep(s); lab.save(); },
+  drawn(s, root) { root.querySelectorAll('.sheet textarea').forEach(grow); },
+  actions: {
+    new(s, k) { begin(s, k === 'them' ? 'them' : 'me'); },
+    next(s) {
+      if (s.kind === 'them' || s.step < ASK.length - 1) { s.step++; return keep(s); }
+      if (!answered(s)) { s.say = 'Nothing to put together yet. One answer is enough.'; return; }
+      toPage(s); keep(s);
+    },
+    topage(s) { s.say = ''; toPage(s); keep(s); },
+    mine(s) { s.auto = build(answers(s)); s.v = 'piece'; keep(s); }, redo(s) { rebuild(s); s.v = 'piece'; keep(s); },
+    prev(s) { s.step = Math.max(0, s.step - 1); s.say = ''; keep(s); }, home(s) { keep(s); Object.assign(s, blank()); s.v = 'start'; },
+    head(s) { const h = heads(answers(s)); s.ph = h[(h.indexOf(s.ph) + 1) % h.length]; s.edited = !s.auto || byHand({ ...pieceOf(s), auto: s.auto, a: answers(s) }); keep(s); },
+    answers(s) { s.v = 'ask'; s.step = 0; }, topiece(s) { s.v = 'piece'; }, end(s) { keep(s); s.v = 'end'; },
+    copythis(s, _, b) { Lab.copy(b, text({ kind: s.kind, a: answers(s), ...pieceOf(s), who: s.who, line: s.line, shots: s.shots })); return false; },
+    copy(s, id, b) { const x = s.kept.find(x => x.id === id); if (x) Lab.copy(b, text(x)); return false; },
+    open(s, id) { const x = s.kept.find(x => x.id === id); if (x) load(s, x); },
+    del(s, id) { const i = s.kept.findIndex(x => x.id === id); if (i >= 0) s.gone = [i, s.kept.splice(i, 1)[0]]; }, undo(s) { if (s.gone) s.kept.splice(s.gone[0], 0, s.gone[1]); s.gone = null; },
+    cards(s) { s.v = 'cards'; }, shots(s) { s.v = 'shots'; }, shot(s, i) { s.shots[+i] = !s.shots[+i]; keep(s); }, wrap(s) { s.v = 'wrap'; }, out(s) { keep(s); s.v = 'out'; }
+  }
+});
+}
+</script></body></html>
