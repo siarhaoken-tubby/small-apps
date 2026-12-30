@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#9ad1ff">
+<title>At the counter</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#9ad1ff;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+body{font-size:19px}small,.small,.top,.about{font-size:16px}#app .small{font-size:17px}
+/* The chosen language is the big text. .t is the English under it, never below 16px. */
+.t{display:block;font-weight:500;font-size:16px;line-height:1.35;letter-spacing:0;margin-top:2px}h1 .t{font-size:19px;line-height:1.3;margin-top:6px;font-weight:700}h2 .t{font-weight:700}
+.langs{display:grid;gap:12px;margin:18px 0}.langs button{background:var(--card);border:0;box-shadow:0 5px 0 #4f97d4;font-size:25px;min-height:70px}
+.first span{display:block}.first span+span{font-size:max(17px,.8em);margin-top:6px}
+.warn{background:var(--card);border-left:8px solid #c02f10;border-radius:4px 14px 14px 4px;padding:12px 14px;margin:14px 0}
+.parts{display:grid;gap:12px;margin:16px 0}.parts button{background:var(--card);border:0;border-radius:18px;box-shadow:0 5px 0 #4f97d4;display:grid;grid-template-columns:92px 1fr;gap:14px;align-items:center;text-align:left;padding:10px 14px 10px 10px;font-size:21px;line-height:1.25}.parts svg{width:92px;height:64px;border-radius:10px}.parts .state{display:block;font-size:17px;font-weight:500;margin-top:6px}
+.scene{display:block;width:100%;border-radius:20px;margin:6px 0 14px}
+.line{font-size:22px;line-height:1.4;margin:0 0 18px}.line .t{font-size:17px}
+.rail{display:flex;gap:6px;margin:12px 0 6px}.rail i{flex:1;height:9px;border-radius:9px;background:var(--soft)}.rail i.on{background:var(--ink)}
+.kick{font-weight:700;margin:0 0 6px}
+.nav{display:grid;grid-template-columns:auto 1fr;gap:10px;margin:14px 0}.nav button,.stack button,.chips button{line-height:1.25}
+.booth{position:relative;margin:8px 0 0}.booth svg{display:block;width:100%;border-radius:20px 20px 0 0}
+.asks{background:var(--card);border-radius:0 0 20px 20px;padding:16px 18px 18px;border-top:8px solid #e0a90c}.asks h1{margin:0 0 12px;font-size:clamp(26px,7.6vw,34px);line-height:1.15}
+.mine{background:#23123d;color:#fff8e1;border-radius:20px 20px 4px 20px;padding:16px 18px;margin:14px 0;font-size:25px;font-weight:800;line-height:1.25}.mine small{display:block;font-weight:700;margin-bottom:6px}.mine small .t{display:inline;margin-left:8px}
+.mine>.t{font-size:19px}
+.answer{text-align:left;font-size:21px;line-height:1.3;width:100%;background:var(--card)}
+.eg{border:2px dashed var(--ink);border-radius:14px;padding:10px 14px;margin:12px 0}.eg button{display:block;margin:0;text-align:left}
+.show{background:#fffdf4;border-radius:20px;padding:22px 20px 14px;margin:14px 0;border-top:16px solid #c02f10;box-shadow:0 7px 0 #4f97d4}.show p{font-size:clamp(23px,6.7vw,29px);font-weight:800;line-height:1.22;margin:0 0 18px}.show .t{font-weight:700;margin-top:4px;font-size:20px}
+.show .note{font-size:18px;border-bottom:2px solid #d5c8b0;padding-bottom:12px}.show .note .t,.show .fake .t{font-size:16px}
+.show .fake{border:3px dashed #c02f10;border-radius:10px;padding:10px 12px;font-size:19px;color:#a32409}
+.opts{display:grid;gap:8px}.opts button{text-align:left;line-height:1.3;min-height:48px;background:var(--card)}.opts button[aria-pressed=true]{background:var(--ink);color:#fff8e1}.opts button[aria-pressed=true]::before{content:"✓ "}
+.lab{font-weight:800;font-size:21px;line-height:1.3;padding:0;margin:28px 0 10px;display:block}
+.src li{margin:0 0 12px}.src a{display:flex;align-items:end;min-height:46px;padding-bottom:3px;font-weight:700}.ext{display:inline-flex;flex-direction:column;justify-content:center;min-height:48px;font-weight:700}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+const LANGS = { zh: ['中文', 'zh-CN'], ms: ['Bahasa Melayu', 'ms'], en: ['English', 'en'] };
+// Every sentence on every screen, in this order: English, Chinese, Malay. # is a number to fill in.
+// The Chinese and Malay were written by a computer. A friend who reads the language should check these lists.
+const T = {
+  first: ['Choose a language', '选择语言', 'Pilih bahasa'], ready: ['Get ready for the airport', '为去机场做准备', 'Bersedia untuk ke lapangan terbang'],
+  unch: ['A computer wrote the @ here, and it has not been checked by a fluent speaker. Please ask one to read it through.', '这里的中文由电脑生成，还没有请精通中文的人检查过。请找一位中文好的人看一遍。', 'Bahasa Melayu di sini ditulis oleh komputer dan belum disemak oleh penutur yang fasih. Sila minta seseorang yang fasih menyemaknya.'],
+  engl: ['The officer’s questions, and the voice here, are in English. The small text is the English.', '官员的问题和这里的语音都是英语。小字是英文。', 'Soalan pegawai dan suara di sini adalah dalam bahasa Inggeris. Teks kecil ialah bahasa Inggeris.'],
+  help: ['What would help?', '您想做什么？', 'Apa yang anda perlukan?'], relang: ['Change language', '更换语言', 'Tukar bahasa'],
+  filled: ['Filled in', '已填写', 'Sudah diisi'], unfilled: ['Not filled in yet', '还没填写', 'Belum diisi'], typed: ['Typed in, but not in use yet', '已填写，但还没使用', 'Sudah ditaip, tetapi belum digunakan'],
+  eg: ['Made-up example. Not a real trip.', '这是虚构的例子，不是真实的行程。', 'Contoh rekaan. Bukan perjalanan sebenar.'], egs: ['Made-up example', '虚构的例子', 'Contoh rekaan'],
+  mine: ['Put in my own trip', '填写我自己的行程', 'Isi perjalanan saya sendiri'], add: ['Add it to my trip', '加到我的行程里', 'Tambah pada perjalanan saya'], use: ['Use my trip', '使用我的行程', 'Guna perjalanan saya'],
+  walk: ['The walk', '机场流程', 'Langkah di lapangan terbang'], practice: ['Practise with an officer', '练习回答', 'Berlatih menjawab'], card: ['My card to show', '我的卡片', 'Kad saya'], trip: ['My trip', '我的行程', 'Perjalanan saya'],
+  next: ['Next', '下一步', 'Seterusnya'], back: ['Back', '返回', 'Kembali'], hear: ['Hear it', '听一听', 'Dengar'], finish: ['Finish', '完成', 'Selesai'], stop: ['Stop here', '先练到这里', 'Berhenti di sini'],
+  kBefore: ['Before you fly: step # of #', '出发前：第 # 步，共 # 步', 'Sebelum terbang: langkah # daripada #'], kOut: ['Leaving: step # of #', '出发：第 # 步，共 # 步', 'Berlepas: langkah # daripada #'], kIn: ['Arriving: step # of #', '抵达：第 # 步，共 # 步', 'Tiba: langkah # daripada #'],
+  s1: ['Arrival form', '入境表格', 'Borang ketibaan'], s1b: ['Check whether the country you’re going to wants an arrival form filled in before you land.', '请查一查，您要去的国家是否要求在抵达前填写入境表格。', 'Semak sama ada negara yang anda tuju memerlukan borang ketibaan diisi sebelum anda mendarat.'],
+  sg: ['Singapore is one example. Its immigration authority, ICA, says nearly all travellers must submit the SG Arrival Card within 3 days before they arrive, counting the day of arrival. For 30 June, that means from 28 June. It’s free, and it isn’t a visa.', '以新加坡为例：移民与关卡局（ICA）规定，几乎所有旅客都必须在抵达前 3 天内（包括抵达当天）提交 SG Arrival Card（新加坡电子入境卡）。如果 6 月 30 日抵达，可以从 6 月 28 日开始提交。提交免费。它不是签证。', 'Singapura ialah satu contoh. Pihak berkuasa imigresennya, ICA, menetapkan bahawa hampir semua pengembara mesti menghantar SG Arrival Card (kad ketibaan) dalam tempoh 3 hari sebelum tiba, termasuk hari ketibaan. Jika tiba pada 30 Jun, boleh dihantar mulai 28 Jun. Ia percuma dan bukan visa.'],
+  sgl: ['Open ICA’s page about it', '打开 ICA 的说明网页', 'Buka halaman ICA mengenainya'],
+  s2: ['Check in', '办理登机手续', 'Daftar masuk'], s2b: ['Show your passport and your ticket.', '出示护照和机票。', 'Tunjukkan pasport dan tiket anda.'],
+  s3: ['Hand over your big bag', '托运大件行李', 'Serahkan beg besar'], s3b: ['Keep your passport, medicine and phone with you.', '护照、药物和手机要随身带着。', 'Simpan pasport, ubat dan telefon bersama anda.'],
+  s4: ['Security', '安全检查', 'Pemeriksaan keselamatan'], s4b: ['Put your bag and phone in the tray. Walk through when they wave you on.', '把包和手机放进托盘。工作人员示意后再走过去。', 'Letakkan beg dan telefon di dalam dulang. Jalan apabila diberi isyarat.'],
+  s5: ['Immigration, going out', '出境检查', 'Imigresen (keluar)'], s5b: ['Show your passport. Some airports have a machine for this, and some airports don’t have this step.', '出示护照。有些机场用机器检查，有些机场没有这一步。', 'Tunjukkan pasport. Ada lapangan terbang yang menggunakan mesin, dan ada lapangan terbang yang tiada langkah ini.'],
+  s6: ['The gate', '登机口', 'Pintu berlepas'], s6b: ['Find the gate number on your boarding pass. Check the screens too, because gates can change. Then sit down near it.', '看登机牌上的登机口号码。也要看屏幕，因为登机口可能会改。然后在附近坐着等。', 'Cari nombor pintu pada pas masuk (boarding pass) anda. Semak skrin juga, kerana pintu boleh berubah. Kemudian duduk berdekatan.'],
+  s7: ['Immigration, coming in', '入境检查', 'Imigresen (masuk)'], s7b: ['Join the queue and show your passport. The officer may ask a few questions.', '排队，然后出示护照。官员可能会问几个问题。', 'Beratur dan tunjukkan pasport. Pegawai mungkin bertanya beberapa soalan.'],
+  s8: ['Collect your bag', '领取行李', 'Ambil beg anda'], s8b: ['Look for your flight number on the screens.', '在屏幕上找您的航班号。', 'Cari nombor penerbangan anda pada skrin.'],
+  s9: ['Customs', '海关', 'Kastam'], s9b: ['Nothing to declare is often the green way. If you have something, or you’re not sure, take the red way.', '没有东西要申报，通常走绿色通道。有东西要申报，或者不确定，就走红色通道。', 'Jika tiada apa-apa untuk diisytiharkan, biasanya ikut laluan hijau. Jika ada, atau tidak pasti, ikut laluan merah.'],
+  this: ['Practise this part', '练习这一步', 'Berlatih bahagian ini'],
+  order: ['The order changes from airport to airport. Follow the signs, or ask someone in uniform.', '每个机场的顺序不一样。请看指示牌，或者问穿制服的工作人员。', 'Urutan ini berbeza di setiap lapangan terbang. Ikut papan tanda, atau tanya petugas yang beruniform.'],
+  over: ['That’s the last step', '这是最后一步', 'Itulah langkah terakhir'], early: ['Arrive early on the day. Queues can be long. Ask your airline how early to come.', '当天请早点到机场。排队可能要很久。请向航空公司查询，要提前多久到。', 'Datang awal pada hari itu. Barisan mungkin panjang. Tanya syarikat penerbangan anda seberapa awal perlu datang.'],
+  qof: ['Question # of #', '第 # 题，共 # 题', 'Soalan # daripada #'], slow: ['Slow voice', '慢速语音', 'Suara lebih lambat'], you: ['You', '您', 'Anda'],
+  truth: ['Always say what’s true. It’s fine to ask them to say it again.', '请如实回答。可以请官员再说一遍。', 'Sentiasa jawab dengan benar. Anda boleh minta pegawai mengulang soalan.'],
+  loud: ['Say it out loud once. Short is good.', '大声说一遍。简短就好。', 'Sebut sekali dengan suara yang jelas. Jawapan yang pendek sudah cukup.'],
+  nAgain: ['That’s a normal thing to ask. Tap Hear it under the question to hear it again, slowly.', '这样问很正常。点问题下面的“听一听”，再慢慢听一遍。', 'Ini permintaan biasa. Tekan “Dengar” di bawah soalan untuk mendengarnya sekali lagi dengan lebih lambat.'],
+  nInterp: ['That’s a normal thing to ask too. You may have to wait. At some airports, officers can reach an interpreter by phone.', '这样问也很正常。您可能要等一等。有些机场的官员可以打电话找翻译。', 'Ini juga permintaan biasa. Anda mungkin perlu menunggu. Di sesetengah lapangan terbang, pegawai boleh menghubungi jurubahasa melalui telefon.'],
+  retry: ['Try again', '再试一次', 'Cuba lagi'], toq: ['Back to the question', '回到问题', 'Kembali ke soalan'], tap: ['Tap an answer', '点一个回答', 'Tekan satu jawapan'], skip: ['Skip this question', '跳过这个问题', 'Langkau soalan ini'],
+  notin: ['You haven’t put this in your trip yet.', '您的行程里还没有填写这一项。', 'Anda belum mengisi bahagian ini dalam perjalanan anda.'],
+  novoice: ['There’s no English voice on this device. Read it aloud, or ask someone to be the officer.', '这台设备没有英语语音。请自己读出来，或者请人扮演官员。', 'Tiada suara bahasa Inggeris pada peranti ini. Baca dengan kuat, atau minta seseorang menjadi pegawai.'],
+  wUK: ['The UK says visitors from outside the EU and a few nearby countries are usually asked this.', '英国政府网站说，如果您不是来自欧盟或几个邻近国家，通常会被问到这个问题。', 'Laman kerajaan UK menyatakan bahawa pelawat dari luar EU dan beberapa negara berhampiran biasanya ditanya soalan ini.'],
+  wUS: ['A US government page lists this as something an officer may ask. The page is from 2014 and was written for students, so it may be out of date.', '美国政府的一个网页说，官员可能会问这个问题。该网页是 2014 年为留学生写的，内容可能已经过时。', 'Satu halaman kerajaan Amerika Syarikat menyatakan bahawa pegawai mungkin bertanya soalan ini. Halaman itu dari tahun 2014 dan ditulis untuk pelajar, jadi mungkin tidak terkini lagi.'],
+  wTicket: ['Singapore lists a confirmed onward or return ticket among its entry conditions, if applicable.', '新加坡的入境条件包括已确认的续程或回程机票（如适用）。', 'Syarat kemasukan Singapura termasuk tiket ke destinasi seterusnya atau tiket pulang yang disahkan (jika berkenaan).'],
+  wMoney: ['Singapore and Canada also say visitors need enough money for their stay.', '新加坡和加拿大也要求访客有足够的钱支付停留期间的费用。', 'Singapura dan Kanada juga menyatakan bahawa pelawat perlu mempunyai wang yang mencukupi sepanjang tinggal di sana.'],
+  wNone: ['This one isn’t on the pages linked in this app. It’s here in case it comes up.', '本应用链接的网页没有提到这个问题。放在这里，是以防官员问到。', 'Soalan ini tiada pada halaman yang dipautkan dalam aplikasi ini. Ia disertakan sebagai persediaan.'],
+  pend: ['You’ve been through the questions', '这些问题都看完了', 'Anda sudah melihat semua soalan'], pendp: ['The real officer may ask some of these, or something else. If you don’t know an answer, say so.', '真正的官员可能会问其中几个，也可能问别的。如果不知道答案，就说不知道。', 'Pegawai sebenar mungkin bertanya sebahagian daripada soalan ini, atau soalan lain. Jika anda tidak tahu jawapannya, katakan anda tidak tahu.'],
+  reach: ['Put your passport and the address where you’re staying somewhere easy to reach.', '请把护照和住宿地址放在容易拿到的地方。', 'Letakkan pasport dan alamat penginapan anda di tempat yang mudah dicapai.'],
+  qWhy: ['What is the purpose of your visit?', '您这次来的目的是什么？', 'Apakah tujuan lawatan anda?'], qDays: ['How long are you staying?', '您要停留多久？', 'Berapa lama anda akan tinggal di sini?'], qStay: ['Where are you staying?', '您这次来，住在哪里？', 'Anda menginap di mana?'],
+  qWho: ['Who are you travelling with?', '您和谁一起旅行？', 'Anda mengembara dengan siapa?'], qTicket: ['Do you have a return ticket?', '您有回程机票吗？', 'Adakah anda mempunyai tiket pulang?'], qFirst: ['Is this your first time here?', '您是第一次来这里吗？', 'Adakah ini kali pertama anda ke sini?'], qMoney: ['How will you pay for your stay?', '您怎么支付这次旅行的费用？', 'Bagaimana anda akan membayar perbelanjaan anda?'],
+  holiday: ['I am here on holiday.', '我来度假。', 'Saya datang untuk bercuti.'], family: ['I am visiting my family.', '我来探望家人。', 'Saya datang untuk melawat keluarga saya.'], friends: ['I am visiting friends.', '我来探望朋友。', 'Saya datang untuk melawat kawan.'], meeting: ['I am here for a work meeting.', '我来参加工作会议。', 'Saya datang untuk mesyuarat kerja.'], other: ['I am here for:', '我来这里是为了：', 'Saya datang untuk:'], else: ['Something else', '其他', 'Lain-lain'],
+  days: ['I am staying for # days.', '我会停留 # 天。', 'Saya akan tinggal selama # hari.'], day: ['I am staying for 1 day.', '我会停留 1 天。', 'Saya akan tinggal selama 1 hari.'], stay: ['I am staying at:', '我这次住在：', 'Saya menginap di:'],
+  alone: ['I am travelling alone.', '我一个人旅行。', 'Saya mengembara seorang diri.'], withfam: ['I am travelling with my family.', '我和家人一起旅行。', 'Saya mengembara bersama keluarga saya.'], withfri: ['I am travelling with friends.', '我和朋友一起旅行。', 'Saya mengembara bersama kawan.'], tour: ['I am travelling with a tour group.', '我跟旅行团一起旅行。', 'Saya mengembara bersama kumpulan pelancong.'], with: ['I am travelling with:', '和我一起旅行的人：', 'Saya mengembara bersama:'],
+  ticket: ['Yes, I have a return ticket.', '有，我有回程机票。', 'Ya, saya ada tiket pulang.'], have: ['I have a return ticket.', '我有回程机票。', 'Saya ada tiket pulang.'], noticket: ['No, not yet.', '还没有。', 'Belum lagi.'], havenot: ['I do not have a return ticket yet.', '我还没有回程机票。', 'Saya belum ada tiket pulang.'],
+  rules: ['No return ticket yet? Check the entry rules of the country you’re going to before you fly. Some want a return or onward ticket.', '还没有回程机票？出发前，请查清楚您要去的国家的入境规定。有些国家要求有回程或续程机票。', 'Belum ada tiket pulang? Sebelum terbang, semak peraturan kemasukan negara yang anda tuju. Ada negara yang memerlukan tiket pulang atau tiket ke destinasi seterusnya.'],
+  isfirst: ['Yes, it is my first time.', '是的，我是第一次来。', 'Ya, ini kali pertama saya.'], notfirst: ['No, I have been here before.', '不是，我以前来过。', 'Tidak, saya pernah datang sebelum ini.'],
+  own: ['I have a bank card and some cash.', '我有银行卡和一些现金。', 'Saya ada kad bank dan wang tunai.'], fampay: ['My family is paying.', '我的家人付钱。', 'Keluarga saya yang membayar.'], workpay: ['My company is paying.', '我的公司付钱。', 'Syarikat saya yang membayar.'],
+  again: ['Please say that again, slowly.', '请慢慢地再说一遍。', 'Tolong ulang sekali lagi, perlahan-lahan.'], interp: ['May I have an interpreter, please?', '请问可以帮我找一位翻译吗？', 'Bolehkah saya mendapatkan jurubahasa?'],
+  little: ['I don’t speak much English.', '我不太会说英语。', 'Saya tidak fasih berbahasa Inggeris.'], speak: ['I speak @.', '我说华语。', 'Saya bercakap bahasa Melayu.'], need: ['I need an interpreter.', '我需要翻译。', 'Saya memerlukan jurubahasa.'], slowly: ['Please speak slowly.', '请说慢一点。', 'Tolong cakap perlahan-lahan.'],
+  note: ['Personal note, not an official document or an arrival card', '个人便条，不是官方文件，也不是入境卡', 'Nota peribadi, bukan dokumen rasmi atau kad ketibaan'],
+  fluent: ['Please have a fluent friend check this card. What you typed isn’t translated.', '请找一位精通中英文的朋友检查这张卡片。您自己输入的内容没有翻译。', 'Sila minta kawan yang fasih dalam kedua-dua bahasa menyemak kad ini. Apa yang anda taip tidak diterjemahkan.'],
+  copy: ['Copy the words to send to a friend', '复制文字，发给朋友', 'Salin teks untuk dihantar kepada kawan'], copied: ['Copied', '已复制', 'Sudah disalin'], change: ['Change my trip details', '修改我的行程', 'Ubah butiran perjalanan saya'],
+  paper: ['Bring a paper copy too. Phones may not be allowed at the desk.', '请也带一份写在纸上的。入境柜台可能不允许使用手机。', 'Bawa juga salinan pada kertas. Telefon mungkin tidak dibenarkan di kaunter imigresen.'],
+  nopass: ['Your passport number isn’t on the card, and this app never asks for it.', '卡片上没有护照号码。本应用不会问您的护照号码。', 'Nombor pasport anda tiada pada kad ini, dan aplikasi ini tidak akan memintanya.'],
+  tripp: ['These become your answers and your card. Fill in what you know. Please don’t type a passport number anywhere here.', '这些内容会成为您的回答和卡片。知道多少就填多少。请不要在这里输入护照号码。', 'Maklumat ini menjadi jawapan dan kad anda. Isi apa yang anda tahu. Jangan taip nombor pasport di sini.'],
+  few: ['In a few words, in English if you can', '简单写几个字，最好用英文', 'Dalam beberapa perkataan, dalam bahasa Inggeris jika boleh'], who: ['Who, if you’d like it on the card', '是谁？想写在卡片上才需要填', 'Siapa? Isi jika anda mahu ia ada pada kad'],
+  hOther: ['a short course', '短期课程', 'kursus pendek'], hDays: ['Number of days', '天数', 'Bilangan hari'], hStay: ['Name and address', '住处名称和地址', 'Nama tempat penginapan dan alamat'], hName: ['First name, and who they are to you', '名字，以及和您的关系', 'Nama, dan hubungan dengan anda'],
+  eDays: ['For how long, please type just a number of days, like 7.', '停留多久，请只填天数，例如 7。', 'Bagi tempoh tinggal, taip bilangan hari sahaja, contohnya 7.'], eNone: ['Nothing’s filled in yet. One answer is enough to start.', '还没有填写任何内容。填一项就可以开始。', 'Belum ada apa-apa yang diisi. Satu jawapan sudah cukup untuk bermula.'],
+  toeg: ['Back, and keep the example', '返回，继续用例子', 'Kembali, dan kekalkan contoh'], keep: ['Use what you typed?', '要使用您填写的内容吗？', 'Guna maklumat yang anda taip?'], keepp: ['You’ve typed some trip details. If you go back to the example, your details stay saved here, but your answers and card show the made-up trip.', '您已经填写了一些行程内容。如果返回例子，您填写的内容会保留，但回答和卡片会显示虚构的行程。', 'Anda sudah menaip butiran perjalanan. Jika anda kembali ke contoh, butiran itu masih disimpan, tetapi jawapan dan kad akan menunjukkan perjalanan rekaan.'], egnow: ['Show the example for now', '先看例子', 'Tunjukkan contoh dahulu'], edit: ['Back to my trip details', '返回修改我的行程', 'Kembali ke butiran perjalanan saya'],
+  srcH: ['Where this comes from', '资料来源', 'Sumber maklumat'], srcP: ['Questions differ from country to country and officer to officer. These pages are in English and can change, so check the one for where you’re going.', '不同国家、不同官员问的问题不一样。这些网页是英文的，内容可能会改。请查看您要去的国家的网页。', 'Soalan berbeza mengikut negara dan pegawai. Halaman ini dalam bahasa Inggeris dan boleh berubah, jadi semak halaman bagi negara yang anda tuju.'],
+  x1: ['The decision to let you in is made when you arrive.', '是否准许您入境，要到抵达时才决定。', 'Keputusan sama ada anda dibenarkan masuk dibuat semasa anda tiba.'], x2: ['Who must submit it, when and where.', '谁要提交、什么时候提交、在哪里提交。', 'Siapa yang perlu menghantarnya, bila dan di mana.'], x3: ['What visitors need. It lists an onward or return ticket, if applicable, and enough money for the stay.', '访客需要准备什么，包括续程或回程机票（如适用）和足够的费用。', 'Apa yang diperlukan oleh pelawat, termasuk tiket ke destinasi seterusnya atau tiket pulang (jika berkenaan) dan wang yang mencukupi.'],
+  x4: ['Questions an officer may ask. It’s from 2014 and was written for students, so it may be out of date.', '官员可能会问的问题。网页是 2014 年为留学生写的，内容可能已经过时。', 'Soalan yang mungkin ditanya oleh pegawai. Halaman ini dari tahun 2014 dan ditulis untuk pelajar, jadi mungkin tidak terkini lagi.'], x5: ['Visitors from outside the EU and a few nearby countries are usually asked why they’re coming.', '来自欧盟和几个邻近国家以外的访客，通常会被问为什么来。', 'Pelawat dari luar EU dan beberapa negara berhampiran biasanya ditanya sebab mereka datang.'], x6: ['If you give false or incomplete information, you won’t be allowed in.', '如果提供虚假或不完整的信息，您将不能入境。', 'Jika anda memberi maklumat palsu atau tidak lengkap, anda tidak akan dibenarkan masuk.'], x7: ['Officers there can reach an interpreter by phone.', '那里的官员可以打电话找翻译。', 'Pegawai di sana boleh menghubungi jurubahasa melalui telefon.'], x8: ['The green and red ways at customs.', '海关的绿色通道和红色通道。', 'Laluan hijau dan laluan merah di kastam.']
+};
+const ICA = 'https://www.ica.gov.sg/enter-transit-depart/entering-singapore';
+const PAGES = [[ICA, 'Singapore: Immigration & Checkpoints Authority', 'x1'], [ICA + '/sg-arrival-card', 'Singapore: SG Arrival Card', 'x2'], ['https://www.mfa.gov.sg/Services/Visitors/Visa-Information', 'Singapore: Ministry of Foreign Affairs', 'x3'], ['https://studyinthestates.dhs.gov/2014/08/what-expect-when-entering-united-states', 'United States: Homeland Security', 'x4'], ['https://www.gov.uk/uk-border-control/at-border-control', 'United Kingdom: at border control', 'x5'], ['https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/prepare-arrival.html', 'Canada: prepare for your arrival', 'x6'], ['https://www.portseattle.org/services-amenities/interpreter-services', 'Seattle airport: interpreter services', 'x7'], ['https://www.changiairport.com/en/help/assistance/faq.html', 'Changi Airport: common questions', 'x8']];
+const NAMES = { unch: { zh: 'Chinese', ms: 'Malay' }, speak: { zh: 'Mandarin Chinese', ms: 'Malay' } };
+// Each question: field in the trip, choices, and what the linked pages do and don't say about it.
+const ASKS = [
+  { q: 'qWhy', f: 'why', o: ['holiday', 'family', 'friends', 'meeting', 'other'], w: ['wUK', 'wUS'] },
+  { q: 'qDays', f: 'days', w: ['wUS'] },
+  { q: 'qStay', f: 'stay', w: ['wUS'] },
+  { q: 'qWho', f: 'who', o: ['alone', 'withfam', 'withfri', 'tour'], w: ['wNone'] },
+  { q: 'qTicket', f: 'ticket', o: ['ticket', 'noticket'], w: ['wTicket'] },
+  { q: 'qMoney', f: 'money', o: ['own', 'fampay', 'workpay'], w: ['wUS', 'wMoney'] },
+  { q: 'qFirst', f: 'first', o: ['isfirst', 'notfirst'], w: ['wNone'] }
+];
+const SAMPLE = { why: 'holiday', other: '', days: '7', stay: 'Blue Lantern Guesthouse, 12 Harbour Road', who: 'withfam', name: 'Lina, my daughter', ticket: 'ticket', money: 'own', first: 'isfirst' };
+const NUM = /^[1-9]\d{0,2}$/;
+const FIELDS = Object.keys(SAMPLE), LIMIT = { other: 60, stay: 120, name: 60 };
+const at = { en: 0, zh: 1, ms: 2 };
+// words() is one language as plain text. both() is the chosen language with English under it.
+// own is what the person typed, kept apart so it never joins a translated sentence.
+const words = (s, k, i, fill = [], own = '') => { const f = [].concat(fill); return T[k][i].replace(/#/g, () => f.shift() ?? '').replace('@', NAMES[k]?.[s.lang] || '') + (own ? ' ' + own : ''); };
+const both = (s, k, fill, own) => { const i = at[s.lang] || 0; return i ? `<span lang="${LANGS[s.lang][1]}">${esc(words(s, k, i, fill, own))}</span><span class="t" lang="en">${esc(words(s, k, 0, fill, own))}</span>` : esc(words(s, k, 0, fill, own)); };
+const mainly = (s, k) => esc(words(s, k, at[s.lang] || 0));        // for places with room for one language, such as inside a box
+const P = (s, k, c = '') => `<p${c ? ` class="${c}"` : ''}>${both(s, k)}</p>`;
+const B = (s, a, k, c = '', more = '') => `<button data-a="${a}"${c ? ` class="${c}"` : ''}${more}>${both(s, k)}</button>`;
+const WIDE = ' style="width:100%"';
+const trip = s => s.real ? s : SAMPLE, any = s => FIELDS.some(f => String(s[f]).trim());
+const answer = (s, f) => {
+  const t = trip(s), v = String(t[f] ?? '').trim(); if (!v) return null;
+  if (f === 'days') return !NUM.test(v) ? null : +v === 1 ? { k: 'day' } : { k: 'days', fill: v }; if (f === 'stay') return { k: 'stay', own: v };
+  if (f === 'why' && v === 'other') return t.other.trim() ? { k: 'other', own: t.other.trim() } : null;
+  if (f === 'who' && v !== 'alone' && t.name.trim()) return { k: 'with', own: t.name.trim() }; return { k: v };
+};
+const says = (s, a) => a.own ? `${words(s, a.k, 0).replace(/:$/, '')} ${a.own}.` : words(s, a.k, 0, a.fill);
+const shown = (s, a) => both(s, a.k, a.fill, a.own);
+const example = s => s.real ? '' : `<div class="eg"><b>${both(s, 'eg')}</b>${B(s, 'trip', 'mine', 'plain')}</div>`;
+const unchecked = s => s.lang === 'en' ? '' : P(s, 'unch', 'warn small');
+const noTicket = s => trip(s).ticket === 'noticket';
+
+const C = { n: '#23123d', c: '#fff8e1', y: '#ffd23f', yd: '#e0a90c', o: '#f0532d', od: '#c02f10', t: '#5bc0be', td: '#3a9694', b: '#4f97d4', w: '#d5ecff', g: '#2f8a62' };
+const man = (x, y, z = 1, skin = '#d08a56', top = C.n, cap = true) => `<g transform="translate(${x} ${y}) scale(${z})"><path d="M-34 66V44q0-24 26-26H8q26 2 26 26v22z" fill="${top}"/><path d="M-9 8H9v14l-9 8-9-8z" fill="#b5703f"/>${cap ? `<path d="m-9 20 9 9 9-9 4 4-10 14-3-6-3 6-10-14z" fill="${C.c}"/><path d="m-3 30h6l3 18-6 6-6-6z" fill="${C.o}"/><circle cx="22" cy="44" r="4" fill="${C.y}"/>` : ''}<circle cy="-6" r="20" fill="${skin}"/>${cap ? `<path d="M-24-12Q-24-34 0-34T24-12z" fill="${C.n}"/><path d="M-27-14h54l-4 8h-46z" fill="#0f0720"/><circle cy="-23" r="4.500" fill="${C.y}"/>` : `<path d="M-21-6Q-20-29 0-29T21-6Q12-16 0-16T-21-6z" fill="${C.n}"/>`}<circle cx="-7" cy="-2" r="2.400" fill="${C.n}"/><circle cx="7" cy="-2" r="2.400" fill="${C.n}"/><path d="M-6 5q6 5 12 0" fill="none" stroke="${C.n}" stroke-width="2.400" stroke-linecap="round"/></g>`;
+const passport = (x, y, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M0 0h34v44H0z" fill="${C.od}"/><path d="M27 0h7v44h-7z" fill="#94220a"/><circle cx="14" cy="18" r="7" fill="none" stroke="${C.y}" stroke-width="3"/><path d="M6 34h16" stroke="${C.y}" stroke-width="3"/></g>`;
+const bag = (x, y, c = C.o, d = C.od, z = 1) => `<g transform="translate(${x} ${y}) scale(${z})"><path d="M18 0V-14h24V0" fill="none" stroke="${C.n}" stroke-width="6"/><path d="M0 6a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v62a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z" fill="${c}"/><path d="M46 0h8a6 6 0 0 1 6 6v62a6 6 0 0 1-6 6h-8z" fill="${d}"/><path d="M14 10v54M30 10v54" stroke="${d}" stroke-width="4"/></g>`;
+const plane = (x, y, z = 1) => `<g transform="translate(${x} ${y}) scale(${z})"><path d="M0 20q0-9 14-10h70q20 0 28 14-6 9-28 9H18Q0 33 0 20z" fill="${C.c}"/><path d="M4 12-8-10H6l16 20zM44 22 26 50h16l30-26z" fill="${C.o}"/><path d="M88 13q12 1 18 9H90z" fill="${C.n}"/><path d="M34 18h44" stroke="${C.b}" stroke-width="4" stroke-dasharray="5 5"/></g>`;
+const desk = (y = 134) => `<path d="M40 ${y}h240v14H40z" fill="${C.y}"/><path d="M52 ${y + 14}h216v${200 - y - 14}H52z" fill="${C.yd}"/><path d="M200 ${y + 14}h68v${200 - y - 14}h-68z" fill="#b98a05"/>`;
+const room = (inside, floor = 160) => `<svg class="scene" viewBox="0 0 320 200" aria-hidden="true"><path d="M0 0h320v200H0z" fill="${C.w}"/><path d="M0 ${floor}h320v${200 - floor}H0z" fill="${C.b}"/>${inside}</svg>`;
+const screen = (x, y, w, h, inside) => `<path d="M${x} ${y}h${w}v${h}H${x}z" fill="${C.n}"/><g transform="translate(${x} ${y})">${inside}</g>`;
+const booth = (extra = '') => `<path d="M76 14h168v130H76z" fill="${C.c}"/><path d="M86 24h148v120H86z" fill="#b9deff"/>${man(160, 86)}${desk()}${extra}`;
+const bubble = `<path d="M214 26h74a12 12 0 0 1 12 12v24a12 12 0 0 1-12 12h-48l-24 18 5-18h-7a12 12 0 0 1-12-12V38a12 12 0 0 1 12-12z" fill="${C.o}"/><g fill="${C.c}"><circle cx="232" cy="50" r="5.500"/><circle cx="251" cy="50" r="5.500"/><circle cx="270" cy="50" r="5.500"/></g>`;
+const SCENES = [
+  room(`<path d="M34 34h112v112H34z" fill="${C.c}"/><path d="M34 34h112v26H34z" fill="${C.od}"/><path d="M58 24v20M122 24v20" stroke="${C.n}" stroke-width="7" stroke-linecap="round"/><g fill="#b9deff"><path d="M46 72h24v26H46zM78 72h24v26H78zM110 72h24v26h-24z"/></g><path d="M46 108h24v26H46zM78 108h24v26H78zM110 108h24v26h-24z" fill="${C.y}"/><path d="m115 121 6 6 10-12" fill="none" stroke="${C.n}" stroke-width="4"/><rect x="186" y="20" width="88" height="156" rx="13" fill="${C.n}"/><path d="M195 36h70v122h-70z" fill="${C.c}"/><path d="M203 48h34M203 78h34M203 108h34" stroke="${C.n}" stroke-width="5"/><path d="M203 54h54v12h-54zM203 84h54v12h-54zM203 114h54v12h-54z" fill="#b9deff"/><path d="M203 136h54v14h-54z" fill="${C.g}"/>`),
+  room(screen(98, 14, 124, 34, `<path d="M12 12h44M12 23h70" stroke="${C.y}" stroke-width="5"/><g transform="translate(92 8) scale(.22)">${plane(0, 20)}</g>`) + man(160, 94, 1, '#edbf91', C.td, false) + desk() + passport(92, 98, -8) + `<path d="m208 112 52-8 5 22-52 8z" fill="${C.c}"/><path d="m216 118 26-4M218 126l18-3" stroke="${C.b}" stroke-width="4"/><path d="m249 106 5 22" stroke="${C.n}" stroke-width="3" stroke-dasharray="3 3"/>`),
+  room(`<path d="M20 26h280v88H20z" fill="#b9deff"/><path d="M0 142h320v26H0z" fill="${C.n}"/><path d="M0 142h320" stroke="#5b4a86" stroke-width="5"/><g fill="#5b4a86"><circle cx="30" cy="157" r="6"/><circle cx="82" cy="157" r="6"/><circle cx="134" cy="157" r="6"/><circle cx="186" cy="157" r="6"/><circle cx="238" cy="157" r="6"/><circle cx="290" cy="157" r="6"/></g>` + bag(112, 46, C.o, C.od, 1.3) + `<path d="m166 34 22 10-6 40-14-5z" fill="${C.c}"/><path d="M174 50v22M180 52v22" stroke="${C.n}" stroke-width="3"/><path d="M226 92h52M262 76l18 16-18 16" fill="none" stroke="${C.n}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`),
+  room(`<path d="M34 24h104v146h-18V44H52v126H34z" fill="${C.n}"/><path d="M52 44h68v8H52z" fill="${C.o}"/><circle cx="86" cy="34" r="5" fill="#7fd1ae"/><g transform="translate(86 104)"><circle cy="-22" r="14" fill="#d08a56"/><path d="M-15-24q2-15 15-15t15 15q-7-6-15-6t-15 6z" fill="${C.n}"/><path d="M-18 0q0-6 6-6h24q6 0 6 6v32H-18z" fill="${C.y}"/><path d="M-13 32H-2v34h-11zM2 32h11v34H2z" fill="${C.n}"/></g><path d="M160 128h160v14H160z" fill="${C.n}"/><path d="M176 142h12v28h-12zM288 142h12v28h-12z" fill="#160a29"/><path d="M178 102h124l-9 26H187z" fill="#aebdca"/><path d="M178 102h124l-2 7H180z" fill="#dfe8ef"/><path d="M200 102V76q0-10 10-10h30q10 0 10 10v26z" fill="${C.t}"/><path d="M212 66q0-14 13-14t13 14" fill="none" stroke="${C.td}" stroke-width="6"/><path d="M264 80h22v22h-22z" rx="3" fill="${C.n}"/><path d="M267 83h16v16h-16z" fill="#8fd0f5"/>`, 168),
+  room(`<path d="M30 40h64v130H30z" fill="${C.n}"/><path d="M226 40h64v130h-64z" fill="${C.n}"/><path d="M42 54h40v26H42z" fill="#8fd0f5"/><path d="M42 98h40v10H42z" fill="${C.y}"/><path d="M94 112h54v12H94zM172 112h54v12h-54z" fill="${C.o}"/><path d="M238 54h40v26h-40z" fill="#7fd1ae"/><path d="m248 67 7 7 14-15" fill="none" stroke="${C.n}" stroke-width="5"/>` + passport(44, 62, 0) + `<g transform="translate(112 34) scale(.86)">${plane(0, 6)}</g>`),
+  room(`<path d="M20 22h208v96H20z" fill="${C.c}"/><path d="M28 30h192v80H28z" fill="#8fd0f5"/><path d="M28 94h192v16H28z" fill="#7fd1ae"/>${plane(66, 50, 1.1)}` + screen(240, 22, 64, 58, `<text x="32" y="38" text-anchor="middle" font-size="27" font-weight="800" fill="${C.y}">B 7</text>`) + `<g fill="${C.o}"><path d="M36 124h52v26H36zM100 124h52v26h-52zM164 124h52v26h-52z"/></g><path d="M30 150h192v10H30z" fill="${C.od}"/><path d="M44 160v20M208 160v20" stroke="${C.n}" stroke-width="7"/>` + bag(246, 110, C.t, C.td, .85)),
+  room(booth(passport(96, 100, -8) + bubble)),
+  room(screen(92, 10, 136, 36, `<path d="M12 12h40M12 24h58" stroke="${C.y}" stroke-width="5"/><path d="M94 12h28M94 24h28" stroke="${C.c}" stroke-width="5"/>`) + `<ellipse cx="160" cy="148" rx="146" ry="38" fill="#160a29"/><ellipse cx="160" cy="138" rx="146" ry="38" fill="${C.n}"/><ellipse cx="160" cy="136" rx="92" ry="17" fill="#aebdca"/>` + bag(24, 68, C.t, C.td, .9) + bag(130, 86, C.o, C.od, 1.05) + bag(240, 68, C.y, C.yd, .9)),
+  room(`<path d="M18 28h132v140H18z" fill="${C.g}"/><path d="M170 28h132v140H170z" fill="${C.od}"/><path d="M36 72h96v96H36zM188 72h96v96h-96z" fill="${C.c}"/><path d="M52 88h64v80H52zM204 88h64v80h-64z" fill="#b9deff"/><path d="M76 36h16l11 11v10L92 68H76L65 57V47z" fill="${C.c}"/><path d="m75 52 7 7 12-13" fill="none" stroke="${C.g}" stroke-width="5"/><path d="M220 36h32v32h-32z" fill="${C.c}"/><path d="M236 42v12M236 59v4" stroke="${C.od}" stroke-width="6"/><path d="M84 156v-40M70 130l14-15 14 15M236 156v-40M222 130l14-15 14 15" fill="none" stroke="${C.n}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`, 168)
+];
+const mini = (inside, vb) => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h320v200H0z" fill="${C.w}"/>${inside}</svg>`;
+// What the card says, in order. The copied text is made from the same list.
+const cardLines = s => [...(s.lang === 'en' ? [] : [{ k: 'little' }, { k: 'speak' }, { k: 'need' }]),
+  ...['why', 'days', 'stay', 'who', 'ticket'].map(f => answer(s, f)).filter(Boolean).map(a => ({ ...a, k: { ticket: 'have', noticket: 'havenot' }[a.k] || a.k })), { k: 'slowly' }];
+const copyText = s => [{ k: 'note' }, ...(s.lang === 'en' ? [] : [{ k: 'unch' }]), ...(s.real ? [] : [{ k: 'eg' }]), ...cardLines(s), ...(noTicket(s) ? [{ k: 'rules' }] : [])]
+  .map(x => [...new Set([at[s.lang] || 0, 0])].map(i => words(s, x.k, i, x.fill, x.own)).join('\n')).join('\n\n');
+const go = (s, v, n = 0) => { Lab.hush(); s.v = v; s.at = n; s.done = ''; s.said = ''; s.step = v + n; };
+const say = (text, s) => { const put = h => { const p = document.getElementById('voice'); if (p) p.innerHTML = h; }; put(''); Lab.speak(text, 'en-GB', s.slow ? .6 : .85).then(ok => { if (!ok) put(both(s, 'novoice')); }); };
+
+Lab.app({
+  id: 'counter', title: 'At the counter',
+  about: 'A bet that an airport is less frightening once you’ve said your answers out loud a few times. It helped if you, or whoever you did this with, walked up to the desk and knew what to say.',
+  words: s => ({
+    zh: { unsaved: '这个浏览器无法保存。关闭网页后，您填写的内容可能会消失。', clear: '清除并重新开始', sure: '再点一次，清除您填写的内容' },
+    ms: { unsaved: 'Pelayar ini tidak dapat menyimpan. Apa yang anda isi mungkin hilang apabila halaman ditutup.', clear: 'Padam dan mula semula', sure: 'Tekan sekali lagi untuk memadam apa yang anda isi' }
+  })[s.lang],
+  fresh: () => ({ v: 'start', step: '', lang: '', at: 0, done: '', slow: true, real: false, why: '', other: '', days: '', stay: '', who: '', name: '', ticket: '', money: '', first: '', said: '', ret: -1 }),
+  leave() { Lab.hush(); Lab.awake(false); },
+  fix(s) {
+    if (!Object.hasOwn(this.views, s.v)) s.v = 'start'; if (typeof s.lang !== 'string' || !Object.hasOwn(LANGS, s.lang)) { s.lang = ''; s.v = 'start'; } else if (s.v === 'start' && !s.pick) s.v = 'home';
+    s.pick = false; s.slow = s.slow !== false; s.real = s.real === true; s.said = '';
+    for (const f of FIELDS) s[f] = typeof s[f] === 'string' || f === 'days' && Number.isFinite(s[f]) ? String(s[f]).slice(0, LIMIT[f] || 12) : '';
+    for (const a of ASKS) if (a.o && !a.o.includes(s[a.f])) s[a.f] = ''; if (!NUM.test(s.days)) s.days = '';
+    if (s.real && !any(s)) s.real = false; if (s.v === 'keep' && (s.real || !any(s))) s.v = 'trip'; if (!Number.isInteger(s.ret)) s.ret = -1;
+    const n = s.v === 'walk' ? SCENES.length : s.v === 'practice' ? ASKS.length : 1; if (!Number.isInteger(s.at) || s.at < 0 || s.at >= n) s.at = 0; if (!['me', 'again', 'interp'].includes(s.done)) s.done = ''; s.step = s.v + s.at;
+  },
+  views: {
+    start: () => { const three = k => Object.entries(LANGS).map(([l, x]) => `<span lang="${x[1]}">${esc(T[k][at[l]])}</span>`).join(''); return `<h1 class="first">${three('first')}</h1>
+      <div class="langs">${Object.entries(LANGS).map(([k, [n, l]]) => `<button data-a="lang" data-i="${k}" lang="${l}">${n}</button>`).join('')}</div>
+      <img class="art" src="art.svg" alt=""><p class="first">${three('ready')}</p>`; },
+    home: s => `<h1>${both(s, 'ready')}</h1>${B(s, 'relang', 'relang', 'plain')}${unchecked(s)}${s.lang === 'en' ? '' : P(s, 'engl')}
+      <h2>${both(s, 'help')}</h2><div class="parts"><button data-a="walk">${mini(`<path d="M0 160h320v40H0z" fill="${C.b}"/>${plane(76, 60, 1.5)}`, '40 20 240 167')}<span>${both(s, 'walk')}</span></button>
+      <button data-a="practice">${mini(man(160, 96, 1.4) + `<path d="M0 170h320v30H0z" fill="${C.y}"/>`, '60 30 200 139')}<span>${both(s, 'practice')}</span></button>
+      <button data-a="card">${mini(`<path d="M60 40h200v120H60z" fill="${C.c}"/><path d="M60 40h200v22H60z" fill="${C.od}"/><path d="M80 86h140M80 110h160M80 134h90" stroke="${C.n}" stroke-width="11"/>`, '40 20 240 167')}<span>${both(s, 'card')}</span></button>
+      <button data-a="trip">${mini(bag(112, 62, C.o, C.od, 1.5), '40 20 240 167')}<span>${both(s, 'trip')}<span class="state">${both(s, s.real ? 'filled' : any(s) ? 'typed' : 'unfilled')}</span></span></button></div>
+      <div class="src"><h2>${both(s, 'srcH')}</h2>${P(s, 'srcP', 'small')}<ul class="small">${PAGES.map(([u, n, k]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer" lang="en">${esc(n)}</a>${both(s, k)}</li>`).join('')}</ul></div>`,
+    walk: s => { const k = 's' + (s.at + 1); return `<div class="rail" aria-hidden="true">${SCENES.map((x, i) => `<i class="${i <= s.at ? 'on' : ''}"></i>`).join('')}</div><p class="kick">${both(s, !s.at ? 'kBefore' : s.at < 6 ? 'kOut' : 'kIn', [s.at + 1, SCENES.length])}</p>${SCENES[s.at]}<h1>${both(s, k)}</h1>${P(s, k + 'b', 'line')}
+      ${s.at ? '' : `<div class="card">${P(s, 'sg')}<a class="ext" href="${ICA}/sg-arrival-card" target="_blank" rel="noopener noreferrer">${both(s, 'sgl')}</a></div>`}
+      <div class="nav">${B(s, 'prev', 'back')}${B(s, 'next', 'next', 'go')}</div>${s.at === 6 ? B(s, 'practice', 'this', '', WIDE) : ''}<p class="small" style="margin-top:14px">${s.at ? both(s, 'order') : ''}</p>`; },
+    walked: s => `<h1>${both(s, 'over')}</h1>${P(s, 'early')}<div class="stack">${B(s, 'practice', 'practice', 'go')}${B(s, 'home', 'finish')}</div>`,
+    practice: s => {
+      const x = ASKS[s.at], a = answer(s, x.f), said = s.done && (s.done !== 'me' || a);
+      return `<p class="kick">${both(s, 'qof', [s.at + 1, ASKS.length])}</p>${s.real ? '' : P(s, 'egs', 'small')}
+      <div class="booth"><svg viewBox="0 0 320 172" aria-hidden="true"><path d="M0 0h320v172H0z" fill="${C.w}"/>${booth(passport(92, 98, -8) + (s.done ? '' : bubble))}</svg><div class="asks"><h1>${both(s, x.q)}</h1><div class="chips">${B(s, 'hearq', 'hear')}${B(s, 'slow', 'slow', '', ` aria-pressed="${s.slow}"`)}</div></div></div><p id="voice" role="status" class="small" style="margin:10px 0"></p>
+      ${said ? `<div class="mine"><small>${both(s, 'you')}</small>${s.done === 'me' ? shown(s, a) : both(s, s.done)}</div><div class="stack">${B(s, 'heara', 'hear')}</div>
+        ${P(s, { me: 'loud', again: 'nAgain', interp: 'nInterp' }[s.done])}${s.done === 'me' && a.k === 'noticket' ? P(s, 'rules', 'warn') : ''}
+        <div class="nav">${B(s, 'undo', s.done === 'me' ? 'retry' : 'toq')}${s.done === 'me' ? B(s, 'next', 'next', 'go') : ''}</div>`
+      : `<h2>${both(s, 'tap')}</h2><div class="stack">${a ? `<button class="answer" data-a="reply" data-i="me">${shown(s, a)}</button>` : `<p style="margin:0">${both(s, 'notin')}</p>${B(s, 'trip', 'add', 'go')}`}${['again', 'interp'].map(k => B(s, 'reply', k, 'answer', ` data-i="${k}"`)).join('')}</div>${a ? '' : B(s, 'next', 'skip', 'plain')}`}
+      ${s.at || s.done ? '' : P(s, 'truth')}<div style="margin-top:14px">${x.w.map(k => P(s, k, 'small')).join('')}</div>${s.at || s.done ? '' : example(s)}${B(s, 'home', 'stop', 'plain')}`; },
+    practised: s => `<h1>${both(s, 'pend')}</h1>${P(s, 'pendp')}${P(s, 'truth')}${P(s, 'reach')}<div class="stack">${B(s, 'card', 'card', 'go')}${B(s, 'home', 'finish')}</div>`,
+    card: s => `<h1 class="hide">${both(s, 'card')}</h1>${example(s)}<div class="show"><p class="note">${both(s, 'note')}</p>${s.real ? '' : `<p class="fake">${both(s, 'eg')}</p>`}${cardLines(s).map(x => `<p>${shown(s, x)}</p>`).join('')}</div>
+      ${noTicket(s) ? P(s, 'rules', 'warn') : ''}${s.lang === 'en' ? '' : unchecked(s) + P(s, 'fluent')}${P(s, 'paper')}
+      <div class="stack">${B(s, 'copy', 'copy')}${B(s, 'trip', 'change')}${B(s, 'home', 'finish', 'go')}</div>${P(s, 'nopass', 'small')}`,
+    trip: s => {
+      const opts = x => `<div class="opts" role="group" aria-label="${mainly(s, x.q)}">${x.o.map(k => `<button data-a="set" data-i="${x.f}:${k}" aria-pressed="${s[x.f] === k}">${both(s, k === 'other' ? 'else' : k)}</button>`).join('')}</div>`, by = f => ASKS.find(x => x.f === f);
+      const lab = (q, id = '') => id ? `<label class="lab" for="${id}">${both(s, q)}</label>` : `<span class="lab">${both(s, q)}</span>`, box = (f, h, more = '') => `<input id="${f}" data-f="${f}" maxlength="${LIMIT[f] || 3}" value="${esc(s[f])}" placeholder="${mainly(s, h)}" autocomplete="off"${more}>`;
+      return `<h1>${both(s, 'trip')}</h1>${P(s, 'tripp')}
+      ${lab('qWhy')}${opts(by('why'))}${s.why === 'other' ? `<label for="other">${both(s, 'few')}</label>${box('other', 'hOther')}` : ''}
+      ${lab('qDays', 'days')}${box('days', 'hDays', ' inputmode="numeric"')}${lab('qStay', 'stay')}${box('stay', 'hStay')}
+      ${lab('qWho')}${opts(by('who'))}${s.who && s.who !== 'alone' ? `<label for="name">${both(s, 'who')}</label>${box('name', 'hName')}` : ''}
+      ${['ticket', 'money', 'first'].map(f => lab(by(f).q) + opts(by(f)) + (f === 'ticket' && s.ticket === 'noticket' ? P(s, 'rules', 'warn') : '')).join('')}
+      <div role="status" style="margin:20px 0 0">${['eDays', 'eNone'].includes(s.said) ? P(s, s.said, 'warn') : ''}</div><div class="stack">${B(s, 'use', 'use', 'go')}${B(s, 'leavetrip', s.real ? 'back' : 'toeg')}</div>`; },
+    keep: s => `<h1>${both(s, 'keep')}</h1>${P(s, 'keepp')}<div class="stack">${B(s, 'use', 'use', 'go')}${B(s, 'trip', 'edit')}${B(s, 'home', 'egnow')}</div>`
+  },
+  drawn(s) { Lab.awake(s.v === 'card'); },
+  actions: {
+    lang(s, k) { if (!Object.hasOwn(LANGS, k)) return; s.lang = k; go(s, 'home'); }, relang(s) { s.pick = true; go(s, 'start'); }, home(s) { go(s, 'home'); },
+    walk(s) { go(s, 'walk'); }, practice(s) { go(s, 'practice'); }, card(s) { go(s, 'card'); }, trip(s) { if (s.v !== 'keep') s.ret = s.v === 'practice' ? s.at : -1; go(s, 'trip'); },
+    next(s) { if (s.v === 'walk') s.at < SCENES.length - 1 ? go(s, 'walk', s.at + 1) : go(s, 'walked'); else s.at < ASKS.length - 1 ? go(s, 'practice', s.at + 1) : go(s, 'practised'); },
+    prev(s) { s.at ? go(s, 'walk', s.at - 1) : go(s, 'home'); },
+    reply(s, k) { s.done = k; if (k === 'again') s.slow = true; }, undo(s) { Lab.hush(); s.done = ''; }, slow(s) { s.slow = !s.slow; },
+    hearq(s) { say(T[ASKS[s.at].q][0], s); return false; }, heara(s) { say(s.done === 'me' ? says(s, answer(s, ASKS[s.at].f)) : T[s.done][0], s); return false; },
+    set(s, i) { const [f, k] = i.split(':'), x = ASKS.find(q => q.f === f); if (x?.o?.includes(k)) s[f] = s[f] === k ? '' : k; },
+    use(s) {
+      s.days = String(s.days).trim(); const wrong = s.days && !NUM.test(s.days) ? 'eDays' : any(s) ? '' : 'eNone';
+      if (wrong) { if (s.v !== 'trip') go(s, 'trip'); if (wrong === 'eNone') s.real = false; s.said = wrong; return; }
+      s.real = true; if (ASKS[s.ret]) go(s, 'practice', s.ret); else go(s, 'home');
+    },
+    // Leaving without "Use my trip" never drops what was typed: it asks, and nothing is cleared either way.
+    leavetrip(s) { if (!any(s)) { s.real = false; go(s, 'home'); } else if (s.real) this.use(s); else go(s, 'keep'); },
+    copy(s, i, b) { Lab.copy(b, copyText(s)).then(() => { if (b.textContent !== 'Copied') return; b.innerHTML = both(s, 'copied'); setTimeout(() => { b.innerHTML = both(s, 'copy'); }, 1850); }); return false; }
+  }
+});
+addEventListener('pagehide', () => Lab.hush());
+}
+</script></body></html>

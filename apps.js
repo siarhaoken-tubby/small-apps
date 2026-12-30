@@ -1,6 +1,6 @@
 // The home page's list. id is also the folder name: never rename or reuse one, or saved reactions go to the wrong app.
 // Only names listed in READY are shown.
-const READY = ['fill', 'finish', 'five', 'look-up', 'write', 'tell', 'ask'];
+const READY = ['fill', 'finish', 'five', 'look-up', 'write', 'tell', 'ask', 'counter', 'tai'];
 const APPS = [
   ['fill', 'One fill', 'Loop a drum fill slowly. Opens at the speed you left.', 'own', '#f0532d'],
   ['finish', 'One finish line', 'One thing, for one person, and the next bit written down.', 'own', '#ffb3c7'],

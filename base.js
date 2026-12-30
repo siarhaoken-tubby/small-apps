@@ -48,7 +48,8 @@ const Lab = (() => {
        drawn(s, root) {},                            // optional: after each draw, for canvas or timers
        fix(s) {},                                    // optional: repair saved state after load
        leave() {},                                   // optional: stop timers and sound before Start fresh
-       wipe() {}                                     // optional: remove anything saved outside the main state, such as photos
+       wipe() {},                                    // optional: remove anything saved outside the main state, such as photos
+       words: s => ({ unsaved, clear, sure })        // optional: the shared warning and clear buttons in another language, shown before the English
      })
      For screens in steps, keep the position in s.step: a change of s.v or s.step scrolls to the top.
      Actions that call Lab.share or Lab.copy must return false, or the redraw removes the button's message.
@@ -57,15 +58,18 @@ const Lab = (() => {
     const root = document.getElementById('app'), key = 'app:' + def.id;
     let s = def.fresh();
     let mine = null;   // what this tab last saved. If another tab has saved since, start from that and don't overwrite it.
+    const also = k => { const x = def.words?.(s)?.[k]; return x ? x + ' / ' : ''; };   // the same words in the language chosen in the app
     const save = () => {
       const raw = JSON.stringify(s), kept = write(key, s); if (kept) mine = raw;
       let w = document.getElementById('unsaved'); if (kept) return w?.remove();
-      if (!w) { w = document.createElement('p'); w.id = 'unsaved'; w.className = 'unsaved'; w.setAttribute('role', 'alert'); w.textContent = 'This browser isn’t saving. It may be full or in private mode, so what you do here could be lost when you close the page.'; root.before(w); }
+      if (!w) { w = document.createElement('p'); w.id = 'unsaved'; w.className = 'unsaved'; w.setAttribute('role', 'alert'); root.before(w); }
+      w.textContent = also('unsaved') + 'This browser isn’t saving. It may be full or in private mode, so what you do here could be lost when you close the page.';
     };
     const catchUp = () => { if (document.hidden || mine === null) return; try { if (localStorage.getItem(PRE + key) !== mine) location.reload(); } catch { } };
     document.addEventListener('visibilitychange', catchUp); addEventListener('focus', catchUp); addEventListener('pageshow', e => { if (e.persisted) catchUp(); });
     const draw = (toTop = false) => {
       const f = document.activeElement, id = f && root.contains(f) ? f.id : '', a = f?.dataset?.a, i = f?.dataset?.i;
+      const reset = document.querySelector('.about [data-reset]'); if (reset && def.words && !reset.dataset.sure) reset.textContent = also('clear') + 'Clear this app and start fresh';
       root.innerHTML = (Object.hasOwn(def.views, s.v) ? def.views[s.v] : def.views.start)(s);
       save(); def.drawn?.(s, root);
       if (toTop) { scrollTo(0, 0); const h = root.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
@@ -92,11 +96,11 @@ const Lab = (() => {
     addEventListener('hashchange', () => { if (fromLink()) draw(true); });
 
     const foot = document.createElement('details'); foot.className = 'about';
-    const paint = () => { const r = reactions()[def.id]; foot.innerHTML = `<summary>About this one</summary><p>${esc(def.about)}</p><p>What you type here stays in this browser${def.open ? ', unless you send a link' : ''}. It runs without AI.</p><p id="react-q"><b>Worth keeping?</b></p><div class="chips" role="group" aria-labelledby="react-q">${['Keep', 'Maybe', 'No'].map(v => `<button data-r="${v}" aria-pressed="${r === v}">${v}</button>`).join('')}</div><button class="plain" data-reset>Clear this app and start fresh</button>`; };
+    const paint = () => { const r = reactions()[def.id]; foot.innerHTML = `<summary>About this one</summary><p>${esc(def.about)}</p><p>What you type here stays in this browser${def.open ? ', unless you send a link' : ''}. It runs without AI.</p><p id="react-q"><b>Worth keeping?</b></p><div class="chips" role="group" aria-labelledby="react-q">${['Keep', 'Maybe', 'No'].map(v => `<button data-r="${v}" aria-pressed="${r === v}">${v}</button>`).join('')}</div><button class="plain" data-reset>${esc(also('clear'))}Clear this app and start fresh</button>`; };
     foot.addEventListener('click', e => {
       const r = e.target.closest('[data-r]'), x = e.target.closest('[data-reset]');
       if (r) { react(def.id, r.dataset.r); paint(); foot.querySelector(`[data-r="${r.dataset.r}"]`).focus(); }
-      if (x) { if (x.dataset.sure) { def.leave?.(); def.wipe?.(); drop(key); s = def.fresh(); paint(); draw(true); } else { x.dataset.sure = 1; x.textContent = 'Tap again to clear what you typed here'; } }
+      if (x) { if (x.dataset.sure) { def.leave?.(); def.wipe?.(); drop(key); s = def.fresh(); paint(); draw(true); } else { x.dataset.sure = 1; x.textContent = also('sure') + 'Tap again to clear what you typed here'; } }
     });
     paint(); root.after(foot);
     const top = document.createElement('div'); top.className = 'top'; top.innerHTML = `<a href="../">← All the apps</a><span>${esc(def.title)}</span>`; root.before(top);

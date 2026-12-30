@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#58b27c">
+<title>Count the tai</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#58b27c;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.25)}
+.t{display:block;width:100%;aspect-ratio:60/80}
+/* the table: felt, with the shown sets laid out and the hidden tiles in a rack */
+.felt{background:#17513a;color:#fff8e1;border-radius:18px;padding:14px 12px;margin:12px 0;box-shadow:inset 0 0 0 5px #0f3a29}
+.felt h2{font-size:15px;margin:2px 4px 6px;color:#fff8e1}.felt p{margin:6px 4px}
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}.rack>*{max-width:58px;width:100%;padding:0;border:0;background:none;border-radius:8px;min-height:0}
+.sets{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px}.set{display:flex;gap:2px;padding:4px;border:0;border-radius:10px;background:rgba(255,248,225,.14)}.set .t{width:38px}.set:hover{background:rgba(255,248,225,.24)}
+.felt :focus-visible{outline-color:#ffd23f}
+.done .set .t{width:clamp(28px,9.2vw,42px)}.done .set{background:none;padding:0}.done .sets{margin:0}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}.pad button{border:0;padding:0 0 2px;font-size:15px;line-height:1.3;border-radius:10px}.pad .t{max-width:62px;margin:auto}.pad.words{grid-template-columns:repeat(4,minmax(0,1fr))}
+.left{margin:0 0 6px;white-space:nowrap;font-weight:700}.as{min-height:103px}.as p{margin:6px 0 0}
+.kinds{display:grid;grid-template-columns:repeat(5,auto);gap:4px}.kinds button{overflow-wrap:normal;padding:5px 0;font-size:15px;line-height:1.15;border-radius:12px;color:var(--ink)}.kinds button[aria-pressed=true]{color:#fff8e1}
+.tabs{display:flex;gap:4px;margin:0 0 8px}.tabs button{flex:1 1 auto;min-width:44px;padding:7px 0 5px;font-size:15px;line-height:1.2;border-radius:12px;white-space:nowrap}.tabs .t{width:25px;margin:0 auto 4px}
+.tabs button[aria-pressed=true]{color:#fff8e1}
+.chips button[aria-pressed=true],.stack button[aria-pressed=true],.two button[aria-pressed=true]{color:#fff8e1}
+.winds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 14px}.winds button{border:0;padding:8px 4px;border-radius:12px;font-size:15px;line-height:1.2}.winds .t{max-width:52px;margin:0 auto 4px}.winds button[aria-pressed=true]{color:#fff8e1}
+.total{display:flex;align-items:baseline;gap:12px;margin:4px 0 0}.total b{font-size:104px;line-height:.95;letter-spacing:-.05em;font-weight:800}.total span{font-size:30px;font-weight:800}
+.lines li{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:11px 0;border-bottom:2px solid #e0d3ae}.lines li:last-child{border:0}.lines b{font-size:18px;line-height:1.25}.lines i{font-style:normal;font-weight:500;margin-left:6px;white-space:nowrap}.lines strong{font-size:22px;line-height:1.1}.lines p{grid-column:1/-1;margin:0;font-size:15px;line-height:1.4}
+.card h2:first-child{margin-top:0}
+.count{display:grid;grid-template-columns:1fr 48px 34px 48px;gap:6px;align-items:center;margin:8px 0;font-weight:700}.count button{padding:0;font-size:24px;min-height:48px}.count output{text-align:center;font-size:22px;font-weight:800}
+.count small{display:block;font-weight:500}
+.tally{position:sticky;bottom:0;background:#23123d;color:#fff8e1;border-radius:18px 18px 0 0;padding:8px 18px;margin:20px -6px 0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;z-index:2}.tally b{font-size:44px;line-height:1.1;font-weight:800}
+.refs a{display:flex;align-items:center;min-height:44px;font-weight:700}
+.opt{border:0;margin:0 0 6px;padding:0 0 12px;border-bottom:2px solid var(--soft)}.opt legend{font-weight:800;font-size:19px;padding:14px 0 0}.opt .chips button{min-width:56px}.opt p{font-size:15px;margin:4px 0 0}
+[role=alert]{font-weight:700}
+@media(max-width:360px){.as{min-height:112px}.kinds{gap:2px}.tabs button,.kinds button,.pad.words button{letter-spacing:-.04em}}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+'use strict';
+/* The scorer. Pure functions, no page. Tiles are numbers:
+   0-8 characters, 9-17 bamboo, 18-26 dots, 27-30 E S W N, 31 red, 32 green, 33 white,
+   34-37 flowers 1-4, 38-41 seasons 1-4, 42-45 cat, rat, rooster, centipede.
+   hand = { shown:[{k:'chow'|'pong'|'kong', t, hid}], hid:[tiles, the winning one included], bonus:[], seat:0-3, round:0-3, self, win, how }
+   A hidden kong sits in shown with hid:true, because it is laid down. */
+const Tai = (() => {
+  const RULES = { limit: 5, min: 1, ping: 4, eye: true, animals: true, conceal: 'self', dragons3: 1, winds4: 2, green: 'limit', pairs: false, zimo: false, instant: true, alone: true };
+  const WIND = ['East', 'South', 'West', 'North'], DRAGON = ['red', 'green', 'white'];
+  const suit = t => t < 27 ? Math.floor(t / 9) : 3, num = t => t % 9 + 1, honour = t => t >= 27 && t < 34, end = t => t < 27 && (num(t) === 1 || num(t) === 9);
+  const ORPHANS = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33], GREEN = [10, 11, 12, 14, 16, 32];
+  const tiles = s => s.k === 'chow' ? [s.t, s.t + 1, s.t + 2] : Array(s.k === 'kong' ? 4 : 3).fill(s.t);
+  const count = list => { const c = Array(34).fill(0); for (const t of list) c[t]++; return c; };
+
+  /** Every way to split these tiles into n sets and one pair. */
+  const splits = (list, n) => {
+    const out = [], c = count(list); if (list.length !== n * 3 + 2) return out;
+    const sets = (from, got, pair) => {
+      let i = from; while (i < 34 && !c[i]) i++;
+      if (i === 34) { if (got.length === n) out.push({ sets: [...got], pair }); return; }
+      if (c[i] >= 3) { c[i] -= 3; sets(i, [...got, { k: 'pong', t: i, hid: true }], pair); c[i] += 3; }
+      if (i < 27 && num(i) <= 7 && c[i + 1] && c[i + 2]) { c[i]--; c[i + 1]--; c[i + 2]--; sets(i, [...got, { k: 'chow', t: i, hid: true }], pair); c[i]++; c[i + 1]++; c[i + 2]++; }
+    };
+    for (let p = 0; p < 34; p++) if (c[p] >= 2) { c[p] -= 2; sets(0, [], p); c[p] += 2; }
+    return out;
+  };
+  const wonders = l => l.length === 14 && ORPHANS.every(t => l.includes(t)) && l.every(t => ORPHANS.includes(t));
+  const sevenPairs = l => l.length === 14 && count(l).filter(x => x === 2).length === 7;
+  /** The kinds of tile that would have finished this hand, one tile before the end. */
+  const waits = (before, n, all) => Array.from({ length: 34 }, (_, t) => t).filter(t => all[t] < 4 && splits([...before, t], n).length);
+
+  const total = (lines, r) => { const raw = lines.reduce((a, l) => a + (l.limit ? 0 : l.tai), 0), lim = lines.some(l => l.limit); return { raw: lim ? r.limit : raw, total: lim ? r.limit : Math.min(raw, r.limit), capped: lim || raw >= r.limit }; };
+
+  /** Adds what doesn't depend on the sets. Returns a note if something was left out. */
+  const extras = (h, r, lines, add, bonus) => {
+    bonus.filter(b => b < 42 && (b - 34) % 4 === h.seat).forEach(b => add('flower', 1, `${b < 38 ? 'Flower' : 'Season'} ${h.seat + 1} matches ${WIND[h.seat]}, your seat.`));
+    const an = bonus.filter(b => b >= 42).length; if (an) add('animal', an, `${an} at 1 each, whoever holds them.`);
+    if ([34, 35, 36, 37].every(b => bonus.includes(b))) add('set', 1, 'All four flowers, on top of your own one.');
+    if ([38, 39, 40, 41].every(b => bonus.includes(b))) add('set', 1, 'All four seasons, on top of your own one.');
+    if (an === 4) add('set', 1, 'All four animals, on top of 1 each.');
+    if (r.zimo && h.self) add('zimo', 1, 'Your table counts drawing it yourself.');
+    if (h.self && h.how === 'flower' && bonus.length) add('afterflower', 1, 'The winning tile replaced a flower or animal.');
+    if (h.self && h.how === 'kong' && h.shown.some(s => s.k === 'kong')) add('afterkong', 1, 'The winning tile replaced a kong.');
+    if (h.self && h.how === 'last') add('last', 1, 'The last tile that could be drawn.');
+    if (!h.self && h.how === 'rob') add('rob', 1, 'Someone added this tile to their pong.');
+    if (r.conceal === 'off' || !h.shown.every(s => s.hid) || !(h.self || r.conceal === 'any')) return '';
+    if (!r.alone && !lines.length) return 'Nothing claimed adds 1, but at your table only beside another tai.';
+    add('conceal', 1, h.self ? 'Nothing claimed, and you drew the last tile yourself.' : 'Nothing claimed before the winning tile.'); return '';
+  };
+  /** All three dragons or all four winds, laid down or held, whatever the other tiles are. */
+  const three = h => { const held = t => h.shown.some(s => s.k !== 'chow' && s.t === t) || h.hid.filter(x => x === t).length > 2; return [31, 32, 33].every(held) ? 'bigdragons' : [27, 28, 29, 30].every(held) ? 'bigwinds' : ''; };
+  const instant = (h, rules) => ({ ...RULES, ...rules }).instant ? three(h) : '';
+  const suits = (list, r, add) => {                    // list: every tile in the sets and pair
+    const s = new Set(list.map(suit)), mixed = s.has(3), n = s.size - (mixed ? 1 : 0);
+    if (list.every(t => GREEN.includes(t)) && r.green !== 'off') { r.green === 'limit' ? add('green', 0, 'Only bamboo 2, 3, 4, 6, 8 and the green dragon.', true) : add('green', 4, 'Only bamboo 2, 3, 4, 6, 8 and the green dragon.'); return; }
+    if (n === 0) add('honours', 0, 'Only winds and dragons.', true);
+    else if (n === 1) mixed ? add('half', 2, 'One suit, with winds or dragons.') : add('full', 4, 'One suit and nothing else.');
+    if (list.every(end)) add('ends', 0, 'Only ones and nines.', true);
+    else if (n && mixed && list.every(t => end(t) || honour(t))) add('mixedends', 2, 'Only ones, nines, winds and dragons.');
+  };
+
+  const scoreSplit = (h, r, sp, bonus) => {
+    const lines = [], add = (key, tai, why, limit = false) => lines.push({ key, tai: limit ? r.limit : tai, why, limit });
+    const sets = [...h.shown, ...sp.sets], list = [...sets.flatMap(tiles), sp.pair, sp.pair], pongs = sets.filter(s => s.k !== 'chow'), has = t => pongs.some(s => s.t === t);
+    const dr = [31, 32, 33].filter(has), wi = [27, 28, 29, 30].filter(has), kongs = sets.filter(s => s.k === 'kong').length;
+    if (dr.length === 3) add('bigdragons', 0, 'A pong of each dragon.', true);
+    if (wi.length === 4) add('bigwinds', 0, 'A pong of each wind.', true);
+    if (kongs === 4) add('kongs', 0, 'Every set is a kong.', true);
+    if (pongs.length === 4 && h.self && sets.every(s => s.hid)) add('hiddenpongs', 0, 'Four pongs in your own hand, and you drew the last tile.', true);
+    if (!h.shown.length && suit(list[0]) < 3 && list.every(t => suit(t) === suit(list[0]))) { const c = count(list).slice(suit(list[0]) * 9).slice(0, 9); if (c.every((x, i) => x >= (i % 8 ? 1 : 3))) add('gates', 0, '1112345678999 in one suit, and one more of it. Nothing claimed.', true); }
+    if (h.how === 'deal' && h.self && h.seat === 0 && !h.shown.some(s => !s.hid)) add('heaven', 0, 'The dealer won on the tiles as dealt.', true);
+    if (h.how === 'first' && !h.self && h.seat && !h.shown.length) add('earth', 0, 'Won on the dealer’s first discard.', true);
+    if (h.how === 'twokongs' && h.self && kongs > 1) add('kongkong', 0, 'A kong, another from its replacement, then the win.', true);
+    suits(list, r, add);
+    if (wi.length === 3 && sp.pair >= 27 && sp.pair <= 30) r.winds4 === 'limit' ? add('smallwinds', 0, 'Three pongs of winds and a pair of the fourth.', true) : add('smallwinds', r.winds4, 'Three pongs of winds and a pair of the fourth.');
+    if (dr.length === 2 && sp.pair >= 31) add('smalldragons', r.dragons3, 'Two pongs of dragons and a pair of the third. The pongs count too.');
+    for (const t of dr) add('dragon', 1, `A ${pongs.find(s => s.t === t).k} of ${DRAGON[t - 31]} dragons.`);
+    if (has(27 + h.seat)) add('seat', 1, `A ${pongs.find(s => s.t === 27 + h.seat).k} of ${WIND[h.seat]}, your seat.`);
+    if (has(27 + h.round)) add('round', 1, `A ${pongs.find(s => s.t === 27 + h.round).k} of ${WIND[h.round]}, this round’s wind.`);
+    if (pongs.length === 4) add('pongs', 2, 'Every set is a pong or kong.');
+    const plain = sp.pair < 27 || (sp.pair < 31 && sp.pair !== 27 + h.seat && sp.pair !== 27 + h.round);
+    let miss = '';
+    if (!pongs.length) {
+      const openOn = t => { const at = h.hid.indexOf(t), before = h.hid.filter((_, i) => i !== at); return waits(before, 4 - h.shown.length, count([...h.shown.flatMap(tiles), ...before])).length > 1; };
+      const open = h.hid.includes(h.win) ? openOn(h.win) : [...new Set(h.hid)].some(openOn);   // not told which: only true if some tile would do
+      if (!plain) miss = 'All runs, but the pair is one that could score, so it isn’t ping hu.';
+      else if (!open && !h.self) miss = 'All runs, but only one kind of tile could finish it, and someone threw it. So it isn’t ping hu.';
+      else if (h.hid.length === 2 && !r.eye) miss = 'All runs, but you were waiting on one last single tile. Your table doesn’t count that.';
+      else bonus.length ? add('smelly', 1, 'All runs and a plain pair, with a flower or animal beside it.') : add('ping', r.ping, 'All runs, a plain pair, and no flowers or animals.');
+      if (!miss && h.hid.length === 2) lines.at(-1).why += ' Some tables don’t count a win on one last single tile.';
+    }
+    const left = extras(h, r, lines, add, bonus); miss ||= left;
+    const lim = lines.filter(l => l.limit); return { lines: lim.length ? lim : lines, miss, sets, pair: sp.pair, ...total(lines, r) };
+  };
+
+  /** { win:false, why } or { win:true, total, raw, capped, enough, lines:[{key,tai,why,limit}], sets, pair, miss } */
+  const score = (hand, rules = {}) => {
+    const r = { ...RULES, ...rules }, h = { how: '', win: -1, bonus: [], shown: [], seat: 0, round: 0, self: false, ...hand };
+    const bonus = h.bonus.filter(b => r.animals || b < 42), big = three(h);
+    const no = why => !big || h.hid.length > 14 - h.shown.length * 3 ? { win: false, why } : !r.instant ? { win: false, why: `You have ${big === 'bigdragons' ? 'all three dragons' : 'all four winds'}, but your table wants a whole hand. ${why}` }
+      : { win: true, enough: true, lines: [{ key: big, tai: r.limit, limit: true, why: `${big === 'bigdragons' ? 'A pong of each dragon' : 'A pong of each wind'} wins on the spot, whatever the other tiles are. Some tables don’t play it that way.` }], sets: h.shown, pair: -1, loose: h.hid, miss: '', total: r.limit, raw: r.limit, capped: true };
+    const flowers = bonus.filter(b => b < 42).length;
+    if (flowers === 8) return { win: true, enough: true, lines: [{ key: 'eight', tai: r.limit, limit: true, why: 'All eight flowers and seasons win by themselves.' }], sets: h.shown, pair: -1, loose: h.hid, miss: '', total: r.limit, raw: r.limit, capped: true };
+    if (count([...h.shown.flatMap(tiles), ...h.hid]).some(x => x > 4)) return { win: false, why: 'There are only four of each tile, and this has five.' };
+    const n = 4 - h.shown.length, short = n * 3 + 2 - h.hid.length;
+    if (n < 0) return { win: false, why: 'That’s more than four sets.' };
+    if (short) return no(short > 0 ? `${short === 1 ? 'One tile' : short + ' tiles'} short. A hand is four sets and a pair.` : `${short === -1 ? 'One tile' : -short + ' tiles'} too many. A hand is four sets and a pair.`);
+    const finish = x => ({ win: true, enough: x.total >= r.min, ...x });
+    if (wonders(h.hid)) { const lines = [{ key: 'wonders', tai: r.limit, limit: true, why: 'Every one, nine, wind and dragon, and one of them twice.' }]; return finish({ lines, sets: [], pair: -1, loose: h.hid, miss: '', ...total(lines, r) }); }
+    const all = splits(h.hid, n).map(sp => scoreSplit(h, r, sp, bonus));
+    if (r.pairs && sevenPairs(h.hid)) { const lines = [], add = (key, tai, why, limit = false) => lines.push({ key, tai: limit ? r.limit : tai, why, limit }); add('pairs', 2, 'Seven different pairs. Your table allows it.'); suits(h.hid, r, add); extras(h, r, lines, add, bonus); const lim = lines.filter(l => l.limit); all.push({ lines: lim.length ? lim : lines, miss: '', sets: [], pair: -1, loose: h.hid, ...total(lines, r) }); }
+    if (!all.length) {
+      const legal = l => count([...h.shown.flatMap(tiles), ...l]).every(c => c <= 4);
+      const near = h.hid.some((x, i) => Array.from({ length: 34 }, (_, t) => t).some(t => { const l = h.hid.map((y, j) => j === i ? t : y); return legal(l) && splits(l, n).length; }));
+      return no(sevenPairs(h.hid) ? 'Seven pairs isn’t a winning hand at most Singapore tables. You can allow it in the house rules.' : near ? 'Not a hand yet, but it’s only one tile away from four sets and a pair.' : 'These don’t make four sets and a pair.');
+    }
+    return finish(all.sort((a, b) => b.total - a.total || b.raw - a.raw)[0]);
+  };
+  /** True when the total depends on which tile came last. */
+  const needsWin = (hand, rules) => { const t = [...new Set(hand.hid)].map(win => score({ ...hand, win }, rules)); return t.length > 1 && t[0].win && t.some(x => x.total !== t[0].total); };
+
+  /** The same values, for hands ticked off by eye. */
+  const ticks = (t, rules = {}) => {
+    const r = { ...RULES, ...rules }, lines = [], add = (key, tai, why, limit = false) => lines.push({ key, tai: limit ? r.limit : tai, why, limit });
+    const animals = r.animals ? t.animals : 0, suit = t.smallwinds ? 'half' : t.suit, self = t.zimo || (t.conceal && r.conceal !== 'any');   // unless any win counts, that tick says you drew it
+    if (t.limit) add('any', 0, 'You ticked a limit hand.', true);
+    if (t.sets === 2) add('eight', 0, 'Both sets is all eight.', true);
+    if (t.dragons === 3) add('bigdragons', 0, 'A pong of each dragon.', true);
+    if (t.smallwinds && t.dragons) add('honours', 0, 'Three winds, a dragon and a pair of winds.', true);
+    if (t.shape === 'pongs' && t.conceal && self) add('hiddenpongs', 0, 'Four pongs in your own hand, and you drew the last tile.', true);
+    if (suit === 'half') add('half', 2, 'One suit, with winds or dragons.'); if (suit === 'full') add('full', 4, 'One suit and nothing else.');
+    if (t.shape === 'pongs') add('pongs', 2, 'Every set is a pong or kong.');
+    if (t.shape === 'ping') t.other || t.flowers || animals || t.sets ? add('smelly', 1, 'All runs, with a flower or animal beside it.') : add('ping', r.ping, 'All runs, and no flowers or animals.');
+    if (t.mixed) add('mixedends', 2, 'Only ones, nines, winds and dragons.');
+    if (t.smallwinds) r.winds4 === 'limit' ? add('smallwinds', 0, 'Three pongs of winds and a pair of the fourth.', true) : add('smallwinds', r.winds4, 'Three pongs of winds and a pair of the fourth.');
+    if (t.smalldragons) add('smalldragons', r.dragons3, 'On top of the two dragon pongs.');
+    if (t.dragons) add('dragon', t.dragons, `${t.dragons} at 1 each.`); if (t.seat) add('seat', 1, 'Your own wind.'); if (t.round) add('round', 1, 'This round’s wind.');
+    if (t.flowers) add('flower', t.flowers, `${t.flowers} at 1 each.`); if (animals) add('animal', animals, `${animals} at 1 each.`);
+    const sets = t.sets + (animals === 4 ? 1 : 0); if (sets) add('set', sets, 'On top of the tiles themselves.');
+    if (self && r.zimo) add('zimo', 1, 'Your table counts it.'); if (t.special) add('special', 1, 'After a flower or kong, the last tile, or robbing a kong.');
+    if (t.conceal && r.conceal !== 'off' && (r.alone || lines.length)) add('conceal', 1, 'Nothing claimed.');
+    const lim = lines.filter(l => l.limit); return { lines: lim.length ? lim : lines, ...total(lines, r) };
+  };
+  return { RULES, WIND, score, ticks, needsWin, instant, splits, waits, tiles, count, suit, num, honour };
+})();
+</script>
+<script>
+/* The tiles, drawn once as symbols and reused. */
+const TILE_NAME = t => t < 27 ? `${t % 9 + 1} of ${['characters', 'bamboo', 'dots'][Math.floor(t / 9)]}` : ['East wind', 'South wind', 'West wind', 'North wind', 'Red dragon', 'Green dragon', 'White dragon', 'Flower 1, plum', 'Flower 2, orchid', 'Flower 3, chrysanthemum', 'Flower 4, bamboo', 'Season 1, spring', 'Season 2, summer', 'Season 3, autumn', 'Season 4, winter', 'Cat', 'Rat', 'Rooster', 'Centipede'][t - 27];
+{
+  const R = '#c8321f', G = '#1f7a45', B = '#1d4e89', K = '#23123d', Y = '#e0a90c';
+  const han = (c, x, y, size, fill) => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="middle" font-weight="700" font-family="'Kaiti SC','STKaiti','Songti SC','Noto Serif CJK SC','Noto Serif SC',serif">${c}</text>`;
+  const dot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * .62}" fill="#fffaf0"/><circle cx="${x}" cy="${y}" r="${r * .34}" fill="${c === R ? R : c === B ? R : c}"/>`;
+  const DOTS = [
+    [[30, 36, 20, G]], [[30, 19, 11, G], [30, 53, 11, B]], [[16, 17, 9, B], [30, 36, 9, R], [44, 55, 9, G]], [[18, 20, 10, B], [42, 20, 10, G], [18, 52, 10, G], [42, 52, 10, B]], [[16, 18, 8.5, B], [44, 18, 8.5, G], [30, 36, 8.5, R], [16, 54, 8.5, G], [44, 54, 8.5, B]],
+    [[19, 16, 8, G], [41, 16, 8, G], [19, 38, 8, R], [41, 38, 8, R], [19, 57, 8, R], [41, 57, 8, R]], [[14, 12, 6.5, G], [30, 19, 6.5, G], [46, 26, 6.5, G], [20, 42, 7, R], [40, 42, 7, R], [20, 59, 7, R], [40, 59, 7, R]],
+    [12, 28, 44, 60].flatMap(y => [[20, y, 7, B], [40, y, 7, B]]), [[14, G], [36, R], [58, B]].flatMap(([y, c]) => [13, 30, 47].map(x => [x, y, 7.4, c]))];
+  const stick = (x, y, h, c, a = 0) => `<g transform="rotate(${a} ${x} ${y})"><rect x="${x - 3.6}" y="${y - h / 2}" width="7.2" height="${h}" rx="3.4" fill="${c}"/><path d="M${x - 4} ${y}h8" stroke="#fffaf0" stroke-width="2"/></g>`;
+  const row = (xs, y, h, c = G) => xs.map(x => stick(x, y, h, c)).join('');
+  const BAM = [
+    `<path fill="${G}" d="M10 58q4-26 22-30 16 0 14 14-3 14-20 15z"/><path fill="${B}" d="m10 58 22-22 2 8z"/><path fill="${R}" d="M8 62 26 44l2 8zM34 12l4 8 5-7 1 10h-9z"/><circle cx="40" cy="25" r="8" fill="${G}"/><circle cx="42" cy="23" r="2" fill="#fffaf0"/><path fill="${Y}" d="m47 23 8 3-8 3z"/><path stroke="${R}" stroke-width="3" d="M32 56v9M39 53v11"/>`,
+    row([30], 19, 26) + row([30], 53, 26, B), row([30], 19, 26, B) + row([18, 42], 53, 26), row([19, 41], 19, 26) + row([19, 41], 53, 26, B), row([15, 45], 19, 26) + row([30], 36, 26, R) + row([15, 45], 53, 26, B),
+    row([14, 30, 46], 19, 26) + row([14, 30, 46], 53, 26, B), row([30], 13, 17, R) + row([14, 30, 46], 36, 19) + row([14, 30, 46], 59, 19, B),
+    row([11, 49], 20, 26) + stick(23, 20, 25, G, 28) + stick(37, 20, 25, G, -28) + row([11, 49], 52, 26, B) + stick(23, 52, 25, B, -28) + stick(37, 52, 25, B, 28),
+    row([14, 30, 46], 14, 18, R) + row([14, 30, 46], 36, 18, G) + row([14, 30, 46], 58, 18, B)];
+  const petals = (n, cx, cy, d, rx, ry, c) => Array.from({ length: n }, (_, i) => `<ellipse cx="${cx}" cy="${cy - d}" rx="${rx}" ry="${ry}" fill="${c}" transform="rotate(${i * 360 / n} ${cx} ${cy})"/>`).join('');
+  const bonus = (c, n, col, art) => han(c, 16, 22, 17, col) + `<text x="47" y="21" font-size="16" font-weight="800" fill="${col}" text-anchor="middle" font-family="system-ui,sans-serif">${n}</text>` + art;
+  const PICS = [
+    bonus('梅', 1, B, `<path d="M12 66q10-12 34-32" stroke="#6d3719" stroke-width="4" fill="none"/>${petals(5, 26, 48, 8, 5.4, 6.5, '#e8759a')}<circle cx="26" cy="48" r="4" fill="${Y}"/><circle cx="46" cy="34" r="5" fill="#e8759a"/>`),
+    bonus('蘭', 2, B, `<path d="M30 67Q12 54 9 34M30 67q0-20 6-34M30 67q16-8 21-24" stroke="${G}" stroke-width="4" fill="none" stroke-linecap="round"/>${petals(5, 32, 40, 6, 3.4, 6, '#8f6fb8')}<circle cx="32" cy="40" r="2.6" fill="${Y}"/>`),
+    bonus('菊', 3, B, `<path d="M30 48v20" stroke="${G}" stroke-width="4"/>${petals(12, 30, 45, 11, 3, 7, Y)}<circle cx="30" cy="45" r="6" fill="#b86b10"/>`),
+    bonus('竹', 4, B, `<path d="M22 68V30M38 68V26" stroke="${G}" stroke-width="6"/><path d="M18 44h8M18 56h8M34 40h8M34 54h8" stroke="#fffaf0" stroke-width="2"/><path d="m38 34 14-6-6 11zM22 40l-13-5 6 10z" fill="${G}"/>`),
+    bonus('春', 1, R, `<path d="M30 68V40" stroke="${G}" stroke-width="4"/><path fill="${G}" d="M30 60q-14 0-16-12 14 0 16 12zM30 56q14 0 16-12-14 0-16 12z"/><path fill="${R}" d="M20 28q4 5 10-2 6 7 10 2v10a10 9 0 0 1-20 0z"/>`),
+    bonus('夏', 2, R, `<circle cx="30" cy="47" r="10" fill="${Y}"/><path stroke="${Y}" stroke-width="4" stroke-linecap="round" d="M30 30v3M30 61v4M13 47h3M44 47h3M18 35l2 2M42 35l-2 2M18 59l2-2M42 59l-2-2"/>`),
+    bonus('秋', 3, R, `<path fill="#d2622a" d="m30 28 5 9 9-3-3 9 9 5-12 5 1 8-9-4-9 4 1-8-12-5 9-5-3-9 9 3z"/><path d="M30 40v28" stroke="#6d3719" stroke-width="3"/>`),
+    bonus('冬', 4, R, `<g stroke="${B}" stroke-width="3.4" stroke-linecap="round">${[0, 60, 120].map(a => `<path transform="rotate(${a} 30 48)" d="M30 30v36M25 35l5 5 5-5M25 61l5-5 5 5" fill="none"/>`).join('')}</g>`),
+    `<path fill="${Y}" d="m12 32 3-20 12 9h6l12-9 3 20q2 28-18 28T12 32z"/><circle cx="23" cy="34" r="3.4" fill="${K}"/><circle cx="37" cy="34" r="3.4" fill="${K}"/><path d="m26 43 4 4 4-4M12 40l-7-2M12 45l-7 2M48 40l7-2M48 45l7 2" stroke="${K}" stroke-width="2.4" fill="none"/>`,
+    `<path d="M44 56q12 0 10-14" stroke="#c98a8a" stroke-width="3.4" fill="none"/><path fill="#8a8398" d="M8 50q4-22 26-20 16 2 14 28H16q-8 0-8-8z"/><circle cx="22" cy="24" r="8" fill="#8a8398"/><circle cx="22" cy="24" r="4" fill="#e6a8a8"/><circle cx="18" cy="41" r="2.6" fill="${K}"/><circle cx="8" cy="49" r="3" fill="${R}"/><path d="M20 62v-5M40 62v-5" stroke="${K}" stroke-width="3"/>`,
+    `<path fill="${G}" d="M44 24q14 6 8 24-8 0-14-6z"/><path fill="${R}" d="M16 24q12-6 16 8 6 10 16 6-2 20-20 20-16-2-14-20z"/><path fill="${Y}" d="m14 26-9 4 9 4z"/><path fill="${R}" d="M15 20q-1-9 4-6 2-7 6-1 5-3 4 6z"/><circle cx="20" cy="27" r="2.4" fill="#fffaf0"/><path d="M25 57v9M34 56v10" stroke="${Y}" stroke-width="3.4"/>`,
+    `<path d="M14 14q22-6 28 8t-14 18-10 20 28 6" stroke="${K}" stroke-width="15" fill="none" stroke-linecap="round" opacity=".25" stroke-dasharray="2 5"/><path d="M14 14q22-6 28 8t-14 18-10 20 28 6" stroke="${R}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M14 14q22-6 28 8t-14 18-10 20 28 6" stroke="#fffaf0" stroke-width="9" fill="none" stroke-dasharray="1.6 6"/><path d="M12 12 6 6M12 16l-8 2" stroke="${K}" stroke-width="2.4"/>`];
+  const face = t => t < 9 ? han('一二三四五六七八九'[t], 30, 33, 30, K) + han('萬', 30, 64, 29, R) : t < 18 ? BAM[t - 9] : t < 27 ? DOTS[t - 18].map(d => dot(...d)).join('') : t < 31 ? han('東南西北'[t - 27], 30, 53, 44, B) : t === 31 ? han('中', 30, 53, 46, R) : t === 32 ? han('發', 30, 53, 44, G) : t === 33 ? `<path d="M13 13h34v46H13z" fill="none" stroke="${B}" stroke-width="4"/><path d="M19 19h22v34H19z" fill="none" stroke="${B}" stroke-width="1.6"/>` : PICS[t - 34];
+  const box = document.createElement('div'); box.hidden = true;
+  box.innerHTML = `<svg>${Array.from({ length: 46 }, (_, t) => `<symbol id="t${t}" viewBox="0 0 60 80"><rect y="5" width="60" height="75" rx="8" fill="#d79a35"/><rect y="4" width="60" height="70" rx="8" fill="#e8dcbc"/><rect width="60" height="72" rx="8" fill="#fffaf0"/>${face(t)}</symbol>`).join('')}<symbol id="tback" viewBox="0 0 60 80"><rect y="5" width="60" height="75" rx="8" fill="#e8dcbc"/><rect width="60" height="72" rx="8" fill="#d79a35"/><rect x="7" y="7" width="46" height="58" rx="5" fill="none" stroke="#b87a1c" stroke-width="3"/></symbol></svg>`;
+  document.body.append(box);
+}
+</script>
+<script>
+{
+const { esc } = Lab, { WIND } = Tai;
+const tile = (t, label = true) => `<svg class="t" viewBox="0 0 60 80" ${label ? `role="img" aria-label="${TILE_NAME(t)}"` : 'aria-hidden="true"'}><use href="#t${t}"/></svg>`;
+const back = '<svg class="t" viewBox="0 0 60 80" aria-hidden="true"><use href="#tback"/></svg>';
+const NAMES = {
+  ping: ['Ping hu', '平胡', 'Some tables give 1.'], smelly: ['Chou ping hu', '臭平胡'], pongs: ['Pong pong hu', '碰碰胡'], half: ['Half flush', '混一色'], full: ['Full flush', '清一色'], dragon: ['Dragon pong', '箭刻'], seat: ['Your seat wind', '门风'], round: ['Round wind', '圈风'],
+  flower: ['Your own flower', '正花'], animal: ['Animals', '动物'], set: ['A full set of four', ''], conceal: ['Concealed hand', '门清', 'Some tables don’t play this.'], zimo: ['Drawing it yourself', '自摸'], afterflower: ['After a flower', '花上'], afterkong: ['After a kong', '杠上开花'], last: ['Last tile', '海底捞月'], rob: ['Robbing a kong', '抢杠'], special: ['How the tile came', ''],
+  mixedends: ['Ones, nines and honours', '混老头'], smalldragons: ['Little three dragons', '小三元', 'Tables add 1, 2 or 3 here.'], smallwinds: ['Little four winds', '小四喜', 'Its half flush counts too. Lists disagree on the rest.'], pairs: ['Seven pairs', '七对'],
+  bigdragons: ['Big three dragons', '大三元'], bigwinds: ['Big four winds', '大四喜'], honours: ['All honours', '字一色'], ends: ['All ones and nines', '清老头'], green: ['All green', '绿一色', 'Lists say the limit or 4, and some tables skip it.'], gates: ['Nine gates', '九莲宝灯'], kongs: ['Four kongs', '十八罗汉'], hiddenpongs: ['Four hidden pongs', '四暗刻'], wonders: ['Thirteen wonders', '十三幺'], eight: ['Eight flowers', '八仙过海'], heaven: ['Heavenly hand', '天胡'], earth: ['Earthly hand', '地胡'], kongkong: ['Kong on kong', '杠上杠'], any: ['A limit hand', '满贯']
+};
+const KINDS = [['tile', 'Hidden tile'], ['chow', 'Shown chow'], ['pong', 'Shown pong'], ['kong', 'Shown kong'], ['hkong', 'Hidden kong']];
+const HINT = { tile: 'Tap each tile in your hand, the winning one too.', chow: 'A run you claimed. Tap its lowest tile.', pong: 'Three the same, claimed. Tap the tile once.', kong: 'Four the same, laid down for all to see. Tap the tile once.', hkong: 'Four the same that you drew yourself. Tap the tile once.' };
+const TABS = [['Wan', 0, 9, 0], ['Bamboo', 9, 18, 11], ['Dots', 18, 27, 22], ['Honours', 27, 34, 31], ['Bonus', 34, 46, 42]];
+const HOWS = { self: [['', 'An ordinary draw'], ['flower', 'It replaced a flower or animal'], ['kong', 'It replaced a kong'], ['twokongs', 'It replaced a second kong in a row'], ['last', 'It was the last tile in the wall'], ['deal', 'I’m the dealer and was dealt it']], thrown: [['', 'An ordinary discard'], ['rob', 'It was being added to a pong'], ['first', 'It was the dealer’s first discard']] };
+const OPTIONS = [
+  ['limit', 'The limit', [[5, '5'], [6, '6'], [8, '8'], [10, '10']], 'Five is the usual limit in every list read for this. Above that, some lists set their own prices, such as 10 for a full flush that’s also ping hu. This just adds the parts.'],
+  ['min', 'Fewest tai to win', [[0, 'None'], [1, '1'], [2, '2'], [3, '3']], 'Most say 1.'],
+  ['ping', 'Ping hu with no flowers or animals', [[4, '4'], [1, '1']], 'Most lists say 4, and 1 once there’s a flower or animal. One list says 1 either way.'],
+  ['eye', 'Ping hu on one last single tile, drawn yourself', [[true, 'Counts'], [false, 'Doesn’t']], 'All four runs are shown, and you draw the match for the one tile left. The lists are split: some count any win you draw yourself, others rule this one out. Ask first.'],
+  ['animals', 'Animals', [[true, 'We use them'], [false, 'We don’t']], '1 each, and 1 more for all four.'],
+  ['conceal', 'Nothing claimed all game', [['self', '1 if self-drawn'], ['any', '1 on any win'], ['off', 'Doesn’t count']], 'Most say 1 if you also draw the last tile. Some call it optional.'],
+  ['dragons3', 'Little three dragons, on top of its two pongs', [[1, '+1'], [2, '+2'], [3, '+3']], 'The lists don’t agree. Most make it 3 altogether, which is +1 here.'],
+  ['winds4', 'Little four winds, on top of its pongs', [[2, '+2'], [4, '+4'], ['limit', 'The limit']], 'Its half flush counts as well. The lists run from +2 to the limit.'],
+  ['green', 'All green', [['limit', 'The limit'], [4, '4'], ['off', 'We don’t play it']], 'More lists say the limit than say 4.'],
+  ['pairs', 'Seven pairs', [[false, 'Not a win'], [true, '2']], 'Not a win at most Singapore tables.'],
+  ['zimo', 'Drawing the winning tile yourself', [[false, 'No tai'], [true, '1']], 'Usually it changes who pays, not the tai.'],
+  ['instant', 'All three dragons, or all four winds', [[true, 'Wins on the spot'], [false, 'Needs a whole hand']], 'Most lists let you win at the limit as soon as you have the pongs, whatever else you hold. Some tables don’t play it.'],
+  ['alone', 'Nothing claimed, when it’s the only tai you have', [[true, 'Enough to win'], [false, 'Needs another tai']], 'One club counts a concealed self-draw only beside at least one other tai.']
+];
+const OPT_ORDER = [0, 1, 2, 3, 4, 5, 12, 6, 7, 11, 8, 9, 10];
+const hows = s => { const kongs = s.shown.filter(x => x.k === 'kong').length, can = { flower: s.bonus.length, kong: kongs, twokongs: kongs > 1, deal: s.seat === 0 && s.shown.every(x => x.hid), first: s.seat > 0 && !s.shown.length }; return HOWS[s.self ? 'self' : 'thrown'].filter(([k]) => can[k] ?? true); };
+const LINKS = [['https://mahjongsingapore.blogspot.com/2011/', 'Mahjong Singapore: list of scoring elements'], ['https://mahjongsingapore.blogspot.com/2008/03/singapore-style-mahjong-pinghu.html', 'Mahjong Singapore: ping hu'], ['https://straitsmahjong.com/guide/hands/', 'Straits Mahjong: hands and their tai'], ['https://singaporemahjongclub.com/scoring-guide', 'Singapore Mahjong Club: scoring guide'], ['https://www.playfacetoface.com/singapore-mahjong-rules', 'Play Face to Face: rules, with worked hands'], ['https://wonghongwei.com/singapore-mahjong-guide/', 'Singapore mahjong guide, with worked hands'], ['https://yourbegininfo.blogspot.com/2018/02/singaporean-mahjong-scoring-rules.html', 'An older copy of the Wikipedia article'], ['https://www.spgg.org.sg/web/content/114907/', 'SPGG: competition rules, January 2024 (PDF)'], ['https://www.mahjongpictureguide.com/pdf/Singaporean-Reference.pdf', 'Mahjong Picture Guide: Singaporean reference (PDF)']];
+const TICK0 = () => ({ shape: '', suit: '', dragons: 0, seat: false, round: false, flowers: 0, animals: 0, sets: 0, other: false, mixed: false, smallwinds: false, smalldragons: false, conceal: false, zimo: false, special: false, limit: false });
+const LIMITS = ['wonders', 'bigwinds', 'honours', 'ends', 'gates', 'green', 'hiddenpongs', 'kongs', 'eight', 'heaven', 'earth', 'kongkong'];
+const SAMPLE = { shown: [{ k: 'pong', t: 31, hid: false }], hid: [9, 10, 11, 13, 13, 13, 15, 16, 17, 27, 27], bonus: [42], seat: 1, round: 0, self: false, win: 11, how: '' };
+const room = s => 3 * (4 - s.shown.length) + 2 - s.hid.length;
+const eight = s => s.bonus.filter(t => t < 42).length === 8;
+const ready = s => room(s) <= 0 || eight(s) || !!Tai.instant(s, s.rules);
+const used = (s, t) => Tai.count([...s.shown.flatMap(Tai.tiles), ...s.hid])[t];
+const canAdd = (s, t) => {
+  if (t >= 34) return !s.bonus.includes(t);
+  if (s.kind === 'tile') return room(s) > 0 && used(s, t) < 4;
+  if (s.shown.length === 4 || room(s) < 3) return false;
+  if (s.kind === 'chow') return t < 27 && t % 9 < 7 && [0, 1, 2].every(d => used(s, t + d) < 4);
+  return used(s, t) <= (s.kind === 'pong' ? 1 : 0);
+};
+const handOf = s => ({ shown: s.shown, hid: s.hid, bonus: s.bonus, seat: s.seat, round: s.round, self: s.self === true, win: s.win, how: s.how });
+const setName = x => `${x.hid ? 'Hidden' : 'Shown'} ${x.k}, ${TILE_NAME(x.t)}${x.k === 'chow' ? ' and the next two' : ''}`;
+const setTiles = x => x.k === 'kong' && x.hid ? tile(x.t, false) + back + back + tile(x.t, false) : Tai.tiles(x).map(t => tile(t, false)).join('');
+const laid = (r, bonus) => { const g = (list, name) => `<span class="set" role="img" aria-label="${name}">${list}</span>`; return `<div class="felt done"><div class="sets">${r.loose ? r.loose.slice().sort((a, b) => a - b).map(t => g(tile(t, false), TILE_NAME(t))).join('') : ''}${r.sets.map(x => g(setTiles(x), setName(x))).join('')}${r.pair >= 0 ? g(tile(r.pair, false) + tile(r.pair, false), `Pair, ${TILE_NAME(r.pair)}`) : ''}${bonus.map(t => g(tile(t, false), TILE_NAME(t))).join('')}</div></div>`; };
+const lines = r => `<ul class="lines">${r.lines.map(l => { const [n, zh, note] = NAMES[l.key]; return `<li><b>${n}${zh ? `<i lang="zh">${zh}</i>` : ''}</b><strong>${l.limit ? 'limit' : l.tai}</strong><p>${l.why}${note ? ` ${note}` : ''}</p></li>`; }).join('')}</ul>`;
+const sum = r => `<p class="total"><b>${r.total}</b><span>tai</span></p>`;
+const pick = (name, now, list, a) => `<div class="chips" role="group" aria-label="${name}">${list.map(([v, l], i) => `<button data-a="${a}" data-i="${i}" aria-pressed="${v === now}">${l}</button>`).join('')}</div>`;
+const winds = (a, now, name) => `<div class="winds" role="group" aria-label="${name}">${WIND.map((w, i) => `<button data-a="${a}" data-i="${i}" aria-pressed="${now === i}">${tile(27 + i, false)}${w}</button>`).join('')}</div>`;
+const counter = (k, name, hint, now, max) => `<div class="count"><span>${name}<small>${hint}</small></span><button data-a="less" data-i="${k}" aria-label="Fewer: ${name}" ${now ? '' : 'disabled'}>–</button><output>${now}</output><button data-a="more" data-i="${k}" aria-label="More: ${name}" ${now < max ? '' : 'disabled'}>+</button></div>`;
+const views = {
+  start: () => { const r = Tai.score(SAMPLE); return `<img class="art" src="art.svg" alt=""><h1>Got a hand? Count it</h1><p>Tap in the tiles and see what each part is worth.</p>
+    <div class="stack"><button class="go" data-a="build">Tap in the tiles</button><button data-a="tick">Just tick what I have</button></div>
+    <h2>A made-up example</h2><p class="small">South’s seat, East round. Someone threw the 3 of bamboo.</p>${laid(r, SAMPLE.bonus)}<div class="card">${sum(r)}${lines(r)}</div>
+    <button class="plain" data-a="rules">House rules, and where this comes from</button>`; },
+  build: s => { const [, a, b] = TABS[s.tab], left = room(s); return `<h1>Tap in the hand</h1>
+    <p role="status" class="left">${eight(s) || (left > 0 && ready(s)) ? 'That’s a win by itself.' : left > 0 ? `${left} more ${left === 1 ? 'tile' : 'tiles'} to go.` : 'That’s a full hand.'}</p>
+    <div class="tabs" role="group" aria-label="Which tiles">${TABS.map(([n, , , icon], i) => `<button data-a="tab" data-i="${i}" aria-pressed="${s.tab === i}">${tile(icon, false)}${n}</button>`).join('')}</div>
+    <div class="as">${s.tab === 4 ? '<p class="small">Add every flower, season and animal you drew. Flowers have blue writing here, seasons red.</p>' : `<div class="kinds" role="group" aria-label="Add it as">${KINDS.map(([k, n]) => `<button data-a="kind" data-i="${k}" aria-pressed="${s.kind === k}">${n}</button>`).join('')}</div><p class="small">${HINT[s.kind]}</p>`}</div>
+    <div class="pad${s.tab > 2 ? ' words' : ''}">${Array.from({ length: b - a }, (_, i) => a + i).filter(t => t < 42 || s.rules.animals).map(t => `<button data-a="add" data-i="${t}" aria-label="Add ${TILE_NAME(t)}" ${canAdd(s, t) ? '' : 'disabled'}>${tile(t, false)}${t < 27 ? t % 9 + 1 : t < 34 ? ['East', 'South', 'West', 'North', 'Red', 'Green', 'White'][t - 27] : ['Plum', 'Orchid', 'Chrys', 'Bamboo', 'Spring', 'Summer', 'Autumn', 'Winter', 'Cat', 'Rat', 'Rooster', 'Centi'][t - 34]}</button>`).join('')}</div>
+    ${ready(s) ? '<button class="go" data-a="about" style="width:100%">Next: how you won</button>' : ''}
+    <div class="felt">${s.shown.length || s.bonus.length ? `<h2>On the table</h2><div class="sets">${s.shown.map((x, i) => `<button class="set" data-a="unset" data-i="${i}" aria-label="Take back: ${setName(x)}">${setTiles(x)}</button>`).join('')}${s.bonus.map(t => `<button class="set" data-a="unbonus" data-i="${t}" aria-label="Take back: ${TILE_NAME(t)}">${tile(t, false)}</button>`).join('')}</div>` : ''}
+      <h2>In your hand</h2>${s.hid.length ? `<div class="rack">${s.hid.map((t, i) => `<button data-a="untile" data-i="${i}" aria-label="Take back: ${TILE_NAME(t)}">${tile(t, false)}</button>`).join('')}</div><p class="small">Tap a tile to take it back.</p>` : '<p>Nothing yet. Tap tiles above.</p>'}</div>
+    <div class="chips"><button class="plain" data-a="clear" ${s.hid.length + s.shown.length + s.bonus.length ? '' : 'disabled'}>Clear the tiles</button><button class="plain" data-a="home">Back to the start</button></div>`; },
+  seat: s => `<h1>Next hand: where are you now?</h1><p>${s.last >= 0 && s.round >= 0 ? `Last time you were ${WIND[s.last]}, in the ${WIND[s.round]} round. ` : ''}If the deal has moved on, so has your seat.</p>
+    <h2>Your seat</h2>${winds('seat', s.seat, 'Your seat')}<h2>This round’s wind</h2>${winds('round', s.round, 'This round’s wind')}
+    <div class="stack"><button class="go" data-a="build">Tap in the tiles</button></div><button class="plain" data-a="home">Back to the start</button>`,
+  about: s => { const ask = s.self !== null && s.seat >= 0 && s.round >= 0 && Tai.needsWin(handOf(s), s.rules); return `<h1>How did you win?</h1>
+    <h2>Your seat</h2>${winds('seat', s.seat, 'Your seat')}<h2>This round’s wind</h2>${winds('round', s.round, 'This round’s wind')}
+    <h2>The winning tile</h2><div class="two"><button data-a="self" data-i="1" aria-pressed="${s.self === true}">I drew it</button><button data-a="self" data-i="0" aria-pressed="${s.self === false}">Someone threw it</button></div>
+    ${ask ? `<div class="felt"><h2>Which tile finished it?</h2><p class="small">It matters this time. For ping hu, more than one kind of tile must have been able to finish the hand.</p><div class="rack">${[...new Set(s.hid)].map(t => `<button data-a="win" data-i="${t}" aria-pressed="${s.win === t}" aria-label="${TILE_NAME(t)}" style="${s.win === t ? 'box-shadow:0 0 0 4px #ffd23f' : ''}">${tile(t, false)}</button>`).join('')}</div>${s.win >= 0 ? `<p>${TILE_NAME(s.win)}.</p>` : ''}</div>` : ''}
+    ${s.self === null ? '' : `<details class="about" style="margin-top:14px" ${s.how ? 'open' : ''}><summary>Anything unusual about that tile?</summary>${pick('How the tile came', s.how, hows(s), 'how')}</details>`}
+    <p role="alert">${esc(s.say)}</p><button class="go" data-a="count" style="width:100%">Count it</button><div class="chips"><button class="plain" data-a="build">Back to the tiles</button></div>`; },
+  result: s => { const r = Tai.score(handOf(s), s.rules); if (!r.win) return `<h1>Not a winning hand</h1><p>${r.why}</p>${laid({ sets: s.shown, pair: -1, loose: s.hid }, s.bonus)}<div class="stack"><button class="go" data-a="build">Change the tiles</button><button data-a="rules">House rules</button></div>`;
+    return `<h1>${!r.enough ? 'Complete, but not enough' : r.capped ? 'That’s the limit' : 'Here’s how it adds up'}</h1>${laid(r, s.bonus.filter(b => b < 42 || s.rules.animals))}
+    <div class="card">${sum(r)}${r.lines.length ? lines(r) : '<p>Four sets and a pair, but none of it scores.</p>'}${r.miss ? `<p class="small">${r.miss}</p>` : ''}${r.raw > r.total ? `<p class="small">It adds up to ${r.raw}, but the limit is ${s.rules.limit}.</p>` : ''}${r.enough ? '' : `<p>Your table needs ${s.rules.min} tai to win.</p>`}</div>
+    <p>${r.enough ? 'Settle up, shuffle, and deal the next one.' : 'Back to the table, and check the tiles before you call it.'}</p>
+    <div class="stack"><button class="go" data-a="nexthand">Next hand</button><button data-a="build">Change the tiles</button><button data-a="about">Change how I won</button></div><button class="plain" data-a="rules">House rules</button>`; },
+  tick: s => { const t = s.tick, r = Tai.ticks(t, s.rules), on = (k, n) => `<button data-a="flip" data-i="${k}" aria-pressed="${t[k]}">${n}</button>`; return `<h1>Tick what you have</h1><p>You check it’s a real hand. This does the adding.</p>
+    <h2>The sets</h2>${pick('The sets', t.shape, [['', 'A mix'], ['pongs', 'All pongs or kongs'], ['ping', 'Ping hu: all runs']], 'shape')}${t.shape === 'ping' ? '<p class="small">For ping hu the pair can’t be a dragon, your wind or the round’s wind. If someone threw the last tile, more than one kind must have been able to finish it.</p>' : ''}
+    <h2>The suits</h2>${pick('The suits', t.smallwinds ? 'half' : t.suit, [['', 'More than one suit'], ['half', 'One suit and honours'], ['full', 'One suit only']], 'suit')}
+    <h2>Pongs that score</h2>${counter('dragons', 'Dragon pongs', 'Red, green or white', t.dragons, 3)}<div class="chips">${on('seat', 'My seat wind')}${on('round', 'The round’s wind')}</div>
+    <h2>Flowers and animals</h2>${counter('flowers', 'My own flowers', 'The number that matches your seat', t.flowers, 2)}${s.rules.animals ? counter('animals', 'Animals', 'Cat, rat, rooster, centipede', t.animals, 4) : ''}${counter('sets', 'Full sets of four', 'All the flowers, or all the seasons', t.sets, 2)}<div class="chips">${on('other', 'Someone else’s flower')}</div>
+    <h2>How you won</h2><div class="chips">${on('conceal', s.rules.conceal === 'any' ? 'Nothing claimed' : 'Nothing claimed, and I drew the last tile')}${s.rules.zimo || s.rules.conceal === 'any' ? on('zimo', 'I drew the last tile') : ''}${on('special', 'After a flower or kong, last tile, or robbing a kong')}</div>
+    <h2>Rarer</h2><div class="chips">${on('mixed', 'Only ones, nines and honours')}${on('smalldragons', 'Two dragon pongs and a pair of the third')}${on('smallwinds', 'Three wind pongs and a pair of the fourth')}${on('limit', 'A limit hand')}</div>${t.smallwinds ? '<p class="small">The other set makes it one suit and honours, so that’s ticked too. If your seat wind or the round’s wind is one of the three pongs, tick it above.</p>' : ''}
+    <details class="about" style="margin-top:14px"><summary>Which are limit hands?</summary><ul class="refs">${LIMITS.filter(k => k !== 'green' || s.rules.green === 'limit').map(k => `<li>${NAMES[k][0]} <span lang="zh">${NAMES[k][1]}</span></li>`).join('')}</ul></details>
+    ${r.lines.length ? `<div class="card">${lines(r)}${r.raw > r.total ? `<p class="small">It adds up to ${r.raw}, but the limit is ${s.rules.limit}.</p>` : ''}</div>` : ''}
+    <div class="stack"><button class="go" data-a="home">Done, next hand</button></div><div class="chips"><button class="plain" data-a="untick">Untick everything</button><button class="plain" data-a="rules">House rules</button></div>
+    <div class="tally" role="status"><span>${r.capped ? 'The limit' : r.total < s.rules.min ? `Needs ${s.rules.min} to win` : 'Adds up to'}</span><b>${r.total} tai</b></div>`; },
+  rules: s => `<h1>House rules</h1><p>There’s no one official list for Singapore, so ask the table first. These start at what most lists say.</p>
+    ${OPT_ORDER.map(o => [...OPTIONS[o], o]).map(([k, name, list, why, o]) => `<fieldset class="opt"><legend>${name}</legend><p>${why}</p><div class="chips">${list.map(([v, l], i) => `<button data-a="opt" data-i="${o}.${i}" aria-pressed="${s.rules[k] === v}">${l}</button>`).join('')}</div></fieldset>`).join('')}
+    <div class="stack"><button class="go" data-a="leaverules">Done</button><button data-a="usual">Back to the usual rules</button></div>
+    <h2>Where this comes from</h2><p>Nine pages, read on 30 December 2026. They mostly agree on flowers, animals, dragons, winds, pong pong hu and flushes. The switches above cover the biggest differences, but not all of them.</p><p>Some that have no switch: a win after two kongs in a row is the limit here, and one list says 3. An earthly hand here is a win on the dealer’s first discard, and two lists also allow your own first draw. Robbing a kong is 1 here, and two lists leave it out. One guide doesn’t score four hidden pongs or nine gates.</p><ul class="refs">${LINKS.map(([u, n]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer">${n}</a></li>`).join('')}</ul>
+    <p class="small">This counts tai, not money. Who pays, and payments on the spot for kongs and animals, are for your table.</p>`
+};
+const emptyHand = () => ({ shown: [], hid: [], bonus: [], win: -1, how: '', self: null, kind: 'tile', tab: 0, say: '' });
+// Ticks that can't be true together: the newest one wins.
+const settle = (t, k, r) => {
+  if (k === 'shape' && t.shape === 'ping') Object.assign(t, { dragons: 0, seat: false, round: false, mixed: false, smalldragons: false, smallwinds: false });
+  if (k === 'suit' && t.suit === 'full') Object.assign(t, { dragons: 0, seat: false, round: false, mixed: false, smalldragons: false, smallwinds: false });
+  if (k === 'smalldragons' && t.smalldragons) { t.dragons = 2; t.smallwinds = false; } if (k === 'smallwinds' && t.smallwinds) { t.smalldragons = false; t.dragons = Math.min(t.dragons, 1); }
+  if (k === 'dragons' && t.dragons !== 2) t.smalldragons = false; if (k === 'dragons' && t.dragons > 1) t.smallwinds = false;
+  if (['dragons', 'seat', 'round', 'mixed', 'smalldragons', 'smallwinds'].includes(k) && t[k]) { if (t.shape === 'ping') t.shape = ''; if (t.suit === 'full') t.suit = ''; }
+  if (k === 'sets') t.flowers = Math.max(t.flowers, t.sets); if (k === 'flowers') t.sets = Math.min(t.sets, t.flowers);
+  if (k === 'suit' && t.suit !== 'half') t.smallwinds = false;
+  if (r.conceal !== 'any') { if (k === 'conceal') t.zimo = t.conceal || (r.zimo && t.zimo); if (k === 'zimo' && !t.zimo) t.conceal = false; }
+  if (k === 'mixed' && t.mixed) t.shape = 'pongs'; if (k === 'shape' && t.shape !== 'pongs') t.mixed = false;
+};
+Lab.app({
+  id: 'tai', title: 'Count the tai',
+  about: 'A bet that people can win at mahjong for years without being sure what the hand was worth. It helped if you could say the tai yourself next time, before anyone else did.',
+  fresh: () => ({ v: 'start', ...emptyHand(), seat: -1, last: -1, round: -1, rules: { ...Tai.RULES }, tick: TICK0(), undo: {}, from: 'start' }),
+  views,
+  fix(s) {
+    const o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, int = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
+    const rules = o(s.rules); s.rules = Object.fromEntries(OPTIONS.map(([k, , list]) => [k, list.some(([v]) => v === rules[k]) ? rules[k] : Tai.RULES[k]]));
+    const tick = o(s.tick), t0 = TICK0(), max = { dragons: 3, flowers: 2, animals: 4, sets: 2 };
+    s.tick = Object.fromEntries(Object.entries(t0).map(([k, d]) => [k, typeof d === 'boolean' ? tick[k] === true : typeof d === 'number' ? int(tick[k], 0, max[k]) ? tick[k] : 0 : { shape: ['pongs', 'ping'], suit: ['half', 'full'] }[k].includes(tick[k]) ? tick[k] : ''])); s.tick.flowers = Math.max(s.tick.flowers, s.tick.sets);
+    s.shown = (Array.isArray(s.shown) ? s.shown : []).filter(x => ['chow', 'pong', 'kong'].includes(o(x).k) && int(x.t, 0, 33) && (x.k !== 'chow' || (x.t < 27 && x.t % 9 < 7))).slice(0, 4).map(x => ({ k: x.k, t: x.t, hid: x.k === 'kong' && x.hid === true }));
+    s.hid = (Array.isArray(s.hid) ? s.hid : []).filter(t => int(t, 0, 33)).slice(0, 14).sort((a, b) => a - b); s.bonus = [...new Set(Array.isArray(s.bonus) ? s.bonus : [])].filter(t => int(t, 34, 45)).sort((a, b) => a - b);
+    if (room(s) < 0 || Tai.count([...s.shown.flatMap(Tai.tiles), ...s.hid]).some(c => c > 4)) { s.shown = []; s.hid = []; }
+    if (!int(s.seat, 0, 3)) s.seat = -1; if (!int(s.last, 0, 3)) s.last = -1; if (!int(s.round, 0, 3)) s.round = -1; if (![true, false].includes(s.self)) s.self = null;
+    if (!s.hid.includes(s.win)) s.win = -1; if (!KINDS.some(([k]) => k === s.kind)) s.kind = 'tile'; if (!int(s.tab, 0, 4)) s.tab = 0;
+    if (s.self === null || !hows(s).some(([k]) => k === s.how)) s.how = '';
+    s.undo = {}; s.say = ''; if (!['start', 'build', 'about', 'result', 'tick'].includes(s.from)) s.from = 'start';
+    const full = ready(s);
+    if (!Object.hasOwn(views, s.v)) s.v = 'start'; if (['about', 'result'].includes(s.v) && !full) s.v = 'build';
+    if (s.v === 'result' && (s.self === null || s.seat < 0 || s.round < 0)) s.v = 'about'; if (s.from === 'result' && !full) s.from = 'build';
+  },
+  actions: {
+    build(s) { s.v = 'build'; s.say = ''; }, home(s) { if (s.v === 'tick') { s.tick = TICK0(); s.undo = {}; } s.v = 'start'; }, about(s) { s.v = 'about'; s.say = ''; if (!hows(s).some(([k]) => k === s.how)) s.how = ''; }, tick(s) { s.v = 'tick'; },
+    tab(s, i) { s.tab = +i; }, kind(s, k) { s.kind = k; }, clear(s) { Object.assign(s, emptyHand()); },
+    add(s, i) { const t = +i; if (!canAdd(s, t)) return; const by = (a, b) => a - b; if (t >= 34) s.bonus = [...s.bonus, t].sort(by); else if (s.kind === 'tile') s.hid = [...s.hid, t].sort(by); else { s.shown.push({ k: s.kind === 'hkong' ? 'kong' : s.kind, t, hid: s.kind === 'hkong' }); if (s.shown.length === 4 || room(s) < 3) s.kind = 'tile'; } s.win = -1; },
+    untile(s, i) { s.hid.splice(+i, 1); s.win = -1; }, unset(s, i) { s.shown.splice(+i, 1); s.win = -1; }, unbonus(s, t) { s.bonus = s.bonus.filter(b => b !== +t); },
+    seat(s, i) { s.seat = +i; s.say = ''; if (!hows(s).some(([k]) => k === s.how)) s.how = ''; }, round(s, i) { s.round = +i; s.say = ''; }, self(s, i) { s.self = i === '1'; s.how = ''; s.say = ''; }, win(s, t) { s.win = +t; s.say = ''; }, how(s, i) { s.how = hows(s)[+i][0]; },
+    count(s) {
+      s.say = s.seat < 0 ? 'Pick your seat first.' : s.round < 0 ? 'Pick this round’s wind.' : s.self === null ? 'Did you draw the winning tile, or did someone throw it?' : Tai.needsWin(handOf(s), s.rules) && s.win < 0 ? 'Tap the tile that finished the hand.' : '';
+      if (!s.say) s.v = 'result';
+    },
+    nexthand(s) { Object.assign(s, emptyHand(), { last: s.seat, seat: -1 }); s.v = 'seat'; },
+    rules(s) { s.from = s.v; s.v = 'rules'; }, leaverules(s) { s.v = s.from; if (s.v === 'result' && Tai.needsWin(handOf(s), s.rules) && s.win < 0) s.v = 'about'; }, usual(s) { s.rules = { ...Tai.RULES }; },
+    opt(s, i) { const [o, j] = i.split('.').map(Number), [k, , list] = OPTIONS[o]; s.rules[k] = list[j][0]; if (k === 'animals' && !s.rules.animals) s.bonus = s.bonus.filter(b => b < 42); },
+    shape(s, i) { s.tick.shape = ['', 'pongs', 'ping'][+i]; settle(s.tick, 'shape', s.rules); }, suit(s, i) { s.tick.suit = ['', 'half', 'full'][+i]; settle(s.tick, 'suit', s.rules); },
+    // Taking a tick or a count away again puts back whatever it changed, unless that's been changed since.
+    more(s, k) {
+      const t = s.tick, was = { ...t }, had = s.undo[k] || []; t[k]++; settle(t, k, s.rules);
+      const now = Object.keys(t).filter(f => f !== k && t[f] !== was[f]).map(f => [f, was[f], t[f]]); s.undo[k] = [...had.filter(([f]) => !now.some(([g]) => g === f)), ...now];
+    },
+    less(s, k) { const t = s.tick; t[k] = Math.max(0, t[k] - 1); settle(t, k, s.rules); if (!t[k]) { (s.undo[k] || []).forEach(([f, old, set]) => { if (t[f] === set) t[f] = old; }); delete s.undo[k]; } },
+    flip(s, k) {
+      const t = s.tick, was = { ...t }; t[k] = !t[k]; settle(t, k, s.rules);
+      if (t[k]) s.undo[k] = Object.keys(t).filter(f => f !== k && t[f] !== was[f]).map(f => [f, was[f], t[f]]);
+      else { (s.undo[k] || []).forEach(([f, old, set]) => { if (t[f] === set) t[f] = old; }); delete s.undo[k]; }
+    }, untick(s) { s.tick = TICK0(); s.undo = {}; }
+  }
+});
+}
+</script></body></html>
