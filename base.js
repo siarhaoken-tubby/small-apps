@@ -57,15 +57,16 @@ const Lab = (() => {
   const app = def => {
     const root = document.getElementById('app'), key = 'app:' + def.id;
     let s = def.fresh();
-    let mine = null;   // what this tab last saved. If another tab has saved since, start from that and don't overwrite it.
+    let behind = false, mine = null;   // what this tab last saved. If another tab has saved since, start from that and don't overwrite it.
     const also = k => { const x = def.words?.(s)?.[k]; return x ? x + ' / ' : ''; };   // the same words in the language chosen in the app
     const save = () => {
+      try { if (behind || (mine !== null && document.hidden && localStorage.getItem(PRE + key) !== mine)) return; } catch { }   // a tab in the background, or about to reload, never overwrites newer work
       const raw = JSON.stringify(s), kept = write(key, s); if (kept) mine = raw;
       let w = document.getElementById('unsaved'); if (kept) return w?.remove();
       if (!w) { w = document.createElement('p'); w.id = 'unsaved'; w.className = 'unsaved'; w.setAttribute('role', 'alert'); root.before(w); }
       w.textContent = also('unsaved') + 'This browser isn’t saving. It may be full or in private mode, so what you do here could be lost when you close the page.';
     };
-    const catchUp = () => { if (document.hidden || mine === null) return; try { if (localStorage.getItem(PRE + key) !== mine) location.reload(); } catch { } };
+    const catchUp = () => { if (document.hidden || mine === null) return; try { if (localStorage.getItem(PRE + key) !== mine) { behind = true; location.reload(); } } catch { } };
     document.addEventListener('visibilitychange', catchUp); addEventListener('focus', catchUp); addEventListener('pageshow', e => { if (e.persisted) catchUp(); });
     const draw = (toTop = false) => {
       const f = document.activeElement, id = f && root.contains(f) ? f.id : '', a = f?.dataset?.a, i = f?.dataset?.i;

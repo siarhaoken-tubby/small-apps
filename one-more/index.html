@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#7fd1ae">
+<title>One more</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#7fd1ae;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+body.run{--bg:#ffd23f}body.rest{--bg:#bfe9d6}
+@media(prefers-reduced-motion:no-preference){body{transition:background-color .4s}.legs-a{animation:step .44s steps(1) infinite}.legs-b{animation:step .44s steps(1) -.22s infinite}.walking .legs-a,.walking .legs-b{animation-duration:.9s}.walking .legs-b{animation-delay:-.45s}.still *{animation:none!important}}
+@keyframes step{0%,49%{visibility:visible}50%,100%{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.legs-b{visibility:hidden}}.still .legs-b{visibility:hidden}
+.plans{display:grid;gap:10px;margin:12px 0}.plans button{display:grid;grid-template-columns:1fr 128px;gap:12px;align-items:center;text-align:left;padding:12px 16px;min-height:64px}
+.plans button[aria-pressed=true]{background:#fff8e1;color:#23123d;box-shadow:inset 0 0 0 3px var(--ink)}.plans b{display:block;font-size:19px;line-height:1.2}.plans span{font-weight:500;font-size:15px}
+.set{display:grid;grid-template-columns:60px 50px 1fr 50px;gap:8px;align-items:center;margin:8px 0}.set button{padding:0;font-size:24px}.set output{text-align:center;font-weight:800;font-size:20px}
+.out #app{min-height:calc(100dvh - 74px);display:flex;flex-direction:column}
+.out h1{font-size:clamp(46px,16vw,72px);margin:4px 0 0}.clock{font-size:clamp(92px,33vw,150px);font-weight:800;line-height:.92;letter-spacing:-.05em;font-variant-numeric:tabular-nums;white-space:nowrap}.clock.long{font-size:clamp(76px,27vw,140px)}
+.see{font-size:clamp(23px,8vw,34px);line-height:1.22;font-weight:700;margin:14px 0 6px;min-height:2.44em}.see small{display:block;font-weight:600;font-size:16px}
+.road{display:block;width:calc(100% + 36px);margin:auto -18px 0;height:auto;max-height:26dvh}
+
+/* Stopping must never need a scroll. */
+.end{position:sticky;bottom:0;background:var(--ink);padding:0 18px 16px;margin:0 -18px}.out .about{margin-top:26px}
+.enough{width:100%;min-height:86px;font-size:27px;font-weight:800;background:#fff8e1;color:#23123d;border-color:#fff8e1;border-radius:20px}
+.end .two button{border-color:#fff8e1;color:#fff8e1;margin:0}.end .two button{padding:6px 8px;line-height:1.2;text-wrap:balance}.end .two{margin:12px 0 0}.end :focus-visible{outline-color:#ffd23f}
+@media(max-height:620px){.out h1{font-size:40px}.out .clock:not(.long){font-size:92px}.see{margin:8px 0 2px}.enough{min-height:68px}.end .two{margin-top:8px}.end{padding-bottom:10px}}
+.flags{display:flex;flex-wrap:wrap;gap:6px 10px;margin:18px 0}.flags svg{width:58px;height:76px}.flags.many svg{width:29px;height:38px}.flags b{align-self:center;font-size:21px}
+.safe{font-size:15px;border-left:4px solid var(--ink);padding-left:12px}
+</style></head><body><div class="wrap"><main id="app"></main><p id="live" class="hide" aria-live="assertive"></p></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+const PRESETS = [[60, 60, 'Easy going'], [120, 60, 'A bit longer'], [180, 60, 'Settled in']];
+const SEE = ['something yellow', 'a smell', 'the furthest thing you can see', 'a sound behind you', 'a door you like', 'something growing where it shouldn’t', 'where the light is coming from', 'a bird, or where one might be', 'a number', 'the feel of the air on your arms', 'something round', 'a window with something in it', 'the ground changing under your feet', 'a shadow', 'something older than you', 'three kinds of green', 'a word on a sign', 'something someone mended', 'the quietest thing you can hear', 'a tree you could climb', 'something red', 'your hands, and whether they’re loose', 'what the clouds are doing', 'a smell of cooking', 'something left behind', 'a dog, or a likely place for one', 'the sound of your own feet', 'a roof', 'something moving slower than you', 'a good place to sit', 'a colour you can’t name', 'something shiny', 'a corner you’ve never turned', 'wind, and what it’s moving', 'a chair outdoors', 'something tiny', 'the smell of plants or rain'];
+const LONG_GAP = 20 * 60e3, clamp = (v, a, b, d) => Number.isFinite(+v) && v !== null ? Math.min(b, Math.max(a, Math.round(v))) : d;
+const say = t => { const m = Math.floor(t / 60), x = t % 60; return [m && `${m} min`, x && `${x} sec`].filter(Boolean).join(' ') || 'None'; };
+const mmss = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const bitsWord = n => `${n} bit${n === 1 ? '' : 's'}`;
+
+/** Where a run is at a moment, worked out only from its saved times, so a sleeping phone can't make it wrong. */
+const where = (r, at = Date.now()) => {
+  const t = Math.max(0, (r.pausedAt ?? at) - r.start - r.paused), warm = r.warm * 1e3, run = r.run * 1e3, walk = r.walk * 1e3;
+  if (t < warm) return { phase: 'warm', i: 0, n: 0, bits: 0, left: warm - t, part: t / warm, ran: 0, t };
+  const u = t - warm, n = Math.floor(u / (run + walk)), x = u % (run + walk), on = x < run;
+  return { phase: on ? 'run' : 'walk', i: 1 + 2 * n + (on ? 0 : 1), n, bits: n + (on ? 0 : 1), left: on ? run - x : run + walk - x, part: on ? x / run : (x - run) / walk, ran: n * run + Math.min(x, run), t };
+};
+const seeFor = (r, n) => SEE[(r.seed + n * 11) % SEE.length];
+let live = false;                                  // sound only works after a tap on this page load
+const cue = (s, w) => {
+  const run = w.phase === 'run', line = run ? `Run. Notice ${seeFor(s.run, w.n)}.` : 'Walk now.';
+  document.getElementById('live').textContent = line;
+  if (s.sound && live) { if (run) { Lab.beep(620, .16); Lab.beep(930, .3, .18, .3); } else { Lab.beep(620, .16); Lab.beep(415, .4, .18, .3); } }
+  if (s.buzz) try { navigator.vibrate?.(run ? [120, 80, 120] : [350]); } catch { }
+  if (s.voice && live) setTimeout(() => Lab.speak(line), 500);
+};
+const stopAll = () => { Lab.awake(false); Lab.hush(); try { navigator.vibrate?.(0); } catch { } };
+/** A saved run with every part checked, or null. */
+const cleanRun = r => { const num = x => Number.isFinite(x); return r && num(r.start) && r.start <= Date.now() && num(r.run) && num(r.walk) ? { start: r.start, paused: num(r.paused) ? r.paused : 0, pausedAt: num(r.pausedAt) ? r.pausedAt : null, run: clamp(r.run, 15, 1200, 60), walk: clamp(r.walk, 15, 600, 60), warm: clamp(r.warm, 0, 300, 0), seed: clamp(r.seed, 0, 999, 0), cued: num(r.cued) ? r.cued : -1, seen: num(r.seen) ? r.seen : r.start } : null; };
+/** Carry on after a pause. The time in between is not counted. */
+const go = r => { const now = Date.now(); r.paused += now - r.pausedAt; r.pausedAt = null; r.seen = now; Lab.awake(true); };
+// The stopped run is kept as a paused one, so a mis-tap can be undone.
+const end = (s, at) => { const w = where(s.run, at); s.stop = { ...s.run, pausedAt: s.run.pausedAt ?? at ?? Date.now() }; s.sum = { bits: w.bits, extra: w.phase === 'run' ? Math.floor((w.ran - w.bits * s.run.run * 1e3) / 1e3) : 0, ran: Math.round(w.ran / 1e3), out: Math.round(w.t / 1e3), atLeast: at !== undefined }; s.run = null; s.v = 'done'; stopAll(); };
+
+const FLAG = '<path d="M4 54V4" stroke="#23123d" stroke-width="5" stroke-linecap="round"/><path fill="#f0532d" d="m7 4 32 12L7 28z"/><path fill="#c93a1a" d="M7 16h32L7 28z"/>';
+const LEGS = { run: ['<path d="m-1-31-13 12-15-3" stroke="#160a29"/><path d="m-1-31 13 9-4 19" stroke="#23123d"/>', '<path d="m-1-31 6 14-10 14" stroke="#23123d"/><path d="m-1-31-3 15-13 2" stroke="#160a29"/>'], walk: ['<path d="m-1-31-5 14-6 14" stroke="#160a29"/><path d="m-1-31 8 13 3 15" stroke="#23123d"/>', '<path d="m-1-31-1 28" stroke="#160a29"/><path d="m-1-31 2 14-1 14" stroke="#23123d"/>'] };
+const runner = (kind, still) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round" class="${kind === 'walk' ? 'walking' : ''} ${still ? 'still' : ''}"><g stroke-width="8"><g class="legs-a">${LEGS[kind][0]}</g><g class="legs-b">${LEGS[kind][1]}</g></g><path d="m${kind === 'run' ? '5-55-6 23' : '0-56-1 24'}" stroke="#f0532d" stroke-width="13"/><path d="m${kind === 'run' ? '5-53 8 12 12-5' : '0-54 5 13 7 8'}" stroke="#9c5232" stroke-width="5.500"/><circle cx="${kind === 'run' ? 11 : 1}" cy="-71" r="8.500" fill="#9c5232"/><path d="M${kind === 'run' ? '3-74q8-10 15-2' : '-7-74q8-10 15-2'}" stroke="#23123d" stroke-width="5"/></g>`;
+const road = (w, still) => { const shown = w.bits > 6 ? 5 : w.bits; return `<svg class="road" viewBox="0 0 250 104" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#23123d" opacity=".13" d="M0 74q40-44 92-14 48-46 96-8 30-26 62 2v50H0z"/>${Array.from({ length: shown }, (_, i) => `<g transform="translate(${12 + i * 38} 45) scale(.8)">${FLAG}</g>`).join('')}${w.bits > shown ? `<text x="${14 + shown * 38}" y="66" font-size="20" font-weight="800" fill="#23123d">+${w.bits - shown}</text>` : ''}<path fill="#23123d" d="M0 88h250v16H0z"/><g id="who" transform="translate(${28 + w.part * 192} 91)">${runner(w.phase === 'run' ? 'run' : 'walk', still)}</g></svg>`; };
+const strip = (run, walk) => { let x = 0, out = ''; const k = 128 / ((run + walk) * 2.5); while (x < 128) { out += `<rect x="${x}" y="4" width="${run * k - 3}" height="32" rx="4" fill="#f0532d"/>`; x += run * k; out += `<rect x="${x}" y="24" width="${walk * k - 3}" height="12" rx="4" fill="#3a9673"/>`; x += walk * k; } return `<svg viewBox="0 0 128 40" width="128" height="40" aria-hidden="true">${out}</svg>`; };
+
+let api;
+api = Lab.app({
+  id: 'one-more', title: 'One more',
+  about: 'A bet that you run further when stopping is always allowed. It helped if you went out on a day you’d have stayed in, or caught yourself thinking “one more”.',
+  fresh: () => ({ v: 'start', plan: 0, runS: 90, walkS: 60, warm: 120, sound: true, buzz: true, voice: false, said: '', run: null, sum: null, stop: null }),
+  leave: stopAll,
+  fix(s) {
+    s.plan = s.plan === 'own' ? 'own' : PRESETS[s.plan] ? +s.plan : 0; s.runS = clamp(s.runS, 15, 1200, 90); s.walkS = clamp(s.walkS, 15, 600, 60); s.warm = [0, 120, 300].includes(s.warm) ? s.warm : 120;
+    for (const k of ['sound', 'buzz']) s[k] = s[k] !== false; s.voice = s.voice === true; s.said = '';
+    const num = x => Number.isFinite(x); s.run = cleanRun(s.run);
+    if (s.sum && !['bits', 'extra', 'ran', 'out'].every(k => num(s.sum[k]))) s.sum = null;
+    s.v = s.run ? (s.run.pausedAt === null && Date.now() - s.run.seen > LONG_GAP ? 'back' : 'out') : s.v === 'done' && s.sum ? 'done' : 'start';
+    s.stop = s.v === 'done' ? cleanRun(s.stop) : null; if (s.stop?.pausedAt === null) s.stop = null;
+    if (s.v === 'out' && s.run.pausedAt === null) Lab.awake(true);
+  },
+  views: {
+    start: s => { const [a, b] = s.plan === 'own' ? [s.runS, s.walkS] : PRESETS[s.plan]; return `<img class="art" src="art.svg" alt=""><h1>Run one bit. Then see.</h1>
+      <p>Run for ${say(a)}, walk for ${say(b)}, round again. Stop after any bit and that’s a whole run.</p>
+      <button class="go" data-a="begin" style="width:100%;min-height:64px;font-size:21px">${s.warm ? `Start with a ${s.warm / 60} minute walk` : 'Start running'}</button>
+      <p class="safe" style="margin-top:14px">Stop if something hurts, or you feel dizzy or have chest pain.</p>
+      <h2>How long is a bit?</h2><div class="plans">${PRESETS.map(([r, w, n], i) => `<button data-a="plan" data-i="${i}" aria-pressed="${s.plan === i}"><span><b>Run ${r / 60}, walk ${w / 60}</b>${n}</span>${strip(r, w)}</button>`).join('')}<button data-a="plan" data-i="own" aria-pressed="${s.plan === 'own'}"><span><b>Set your own</b>${say(s.runS)} and ${say(s.walkS)}</span>${strip(s.runS, s.walkS)}</button></div>
+      ${s.plan === 'own' ? [['runS', 'Run'], ['walkS', 'Walk']].map(([k, n]) => `<div class="set"><b>${n}</b><button data-a="less" data-i="${k}" aria-label="${n} less">–</button><output>${say(s[k])}</output><button data-a="more" data-i="${k}" aria-label="${n} more">+</button></div>`).join('') : ''}
+      <h2>Walk first?</h2><div class="chips">${[[0, 'No'], [120, '2 min'], [300, '5 min']].map(([t, n]) => `<button data-a="warm" data-i="${t}" aria-pressed="${s.warm === t}">${n}</button>`).join('')}</div>
+      <h2>How it tells you</h2><div class="chips"><button data-a="flip" data-i="sound" aria-pressed="${s.sound}">Sound</button>${navigator.vibrate ? `<button data-a="flip" data-i="buzz" aria-pressed="${s.buzz}">Buzz</button>` : ''}<button data-a="flip" data-i="voice" aria-pressed="${s.voice}">A voice</button><button data-a="test">Try it now</button></div>
+      <p role="status">${esc(s.said)}</p><p class="small">No sound? Check the silent switch on the side of the phone.</p><p class="small">Keep the screen on. If the phone locks, the sound may stop. The time will still be right when you look.</p>`; },
+    out: s => { const r = s.run, w = where(r), off = r.pausedAt !== null; return `<div class="row"><h1>${off ? 'Paused' : w.phase === 'run' ? 'Run' : 'Walk'}</h1>${s.sound && !live && !off && w.phase === 'warm' ? '<button data-a="wakeSound" style="max-width:136px;padding:6px 10px;line-height:1.2">Turn sound back on</button>' : ''}</div><div class="clock ${Math.max(r.run, r.walk) >= 600 ? 'long' : ''}" id="clock" role="timer">${mmss(w.left)}</div>
+      <p class="see">${off ? 'It’ll wait here.<small>If something hurts, or you’re dizzy or have chest pain, stop here.</small>' : w.phase === 'run' ? `<small>Notice</small>${seeFor(r, w.n)}` : w.phase === 'warm' ? 'Easy walk to start.<small>Shake your hands out.</small>' : `That’s ${bitsWord(w.bits)}.<small>One more, or stop here. Both are fine.</small>`}</p>
+      ${road(w, off)}<div class="end"><button class="enough" data-a="enough">That’s enough</button><div class="two"><button data-a="pause">${off ? 'Carry on' : 'Pause'}</button>${w.phase === 'warm' ? '<button data-a="skip">Run now</button>' : s.sound && !live ? '<button data-a="wakeSound">Turn sound back on</button>' : `<button data-a="flip" data-i="sound">Sound is ${s.sound ? 'on' : 'off'}</button>`}</div></div>`; },
+    back: s => `<h1>Are you still out?</h1><p>This page has been asleep for a while. When it last looked, you’d run ${bitsWord(where(s.run, s.run.seen).bits)}.</p><div class="stack"><button class="go" data-a="still">Yes, carry on</button><button data-a="stopped">No, I stopped a while ago</button></div>`,
+    done: s => { const { bits, extra, ran, out, atLeast } = s.sum, m = Math.round(ran / 60); return `<h1>${bits ? `You ran ${atLeast ? 'at least ' : ''}${bitsWord(bits)}.` : extra >= 5 ? 'You ran.' : out < 20 ? 'Not this time, then.' : 'You went for a walk.'}</h1>
+      ${bits ? `<div class="flags ${bits > 10 ? 'many' : ''}" aria-hidden="true">${Array.from({ length: Math.min(bits, 60) }, () => `<svg viewBox="0 0 44 58">${FLAG}</svg>`).join('')}${bits > 60 ? `<b>and ${bits - 60} more</b>` : ''}</div>` : ''}
+      <p>${bits && extra >= 5 ? 'And part of another. ' : ''}${m >= 1 ? `About ${m} minute${m === 1 ? '' : 's'} of running${Math.round(out / 60) > m ? `, ${Math.round(out / 60)} on your feet` : ''}. ` : extra >= 5 && !bits ? `${extra} seconds, and you stopped when you wanted to. ` : ''}${!bits && extra < 5 && out < 20 ? 'That’s fine. It’ll be here.</p>' : 'That’s a whole one.</p><p>Walk the last bit home. Have some water.</p>'}<button class="go" data-a="home" style="width:100%">Finish</button>${s.stop ? '<div class="stack"><button data-a="resume">Carry on</button></div><p class="small">Didn’t mean to stop? Carry on from the same place. The time since you stopped won’t count.</p>' : ''}`; }
+  },
+  drawn(s) {
+    const c = document.body.classList, w = s.v === 'out' && where(s.run); c.toggle('out', !!w); c.toggle('run', !!w && w.phase === 'run'); c.toggle('rest', !!w && w.phase !== 'run');
+    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+  },
+  actions: {
+    begin(s) { live = true; Lab.sound(); const [run, walk] = s.plan === 'own' ? [s.runS, s.walkS] : PRESETS[s.plan], now = Date.now(); s.run = { start: now, paused: 0, pausedAt: null, run, walk, warm: s.warm, seed: Math.floor(Math.random() * SEE.length), cued: s.warm ? 0 : -1, seen: now }; s.stop = null; s.v = 'out'; Lab.awake(true); tick(); },
+    plan(s, i) { s.plan = i === 'own' ? i : +i; }, warm(s, t) { s.warm = +t; },
+    less(s, k) { s[k] = clamp(s[k] - (s[k] > 120 ? 30 : 15), 15, 1200); }, more(s, k) { s[k] = clamp(s[k] + (s[k] >= 120 ? 30 : 15), 15, k === 'runS' ? 1200 : 600); },
+    flip(s, k) { s[k] = !s[k]; s.said = ''; if (k === 'sound' && s.sound) { live = true; Lab.beep(620, .15); } if (k === 'voice' && s.voice) hear(s, 'Run. Notice something yellow.'); if (k === 'voice' && !s.voice) Lab.hush(); },
+    test(s) { live = true; s.said = s.sound || s.voice || s.buzz ? 'That’s the change to running.' : 'Everything is off, so you’d need to watch the screen.'; if (s.sound) { Lab.beep(620, .16); Lab.beep(930, .3, .18, .3); } if (s.buzz) try { navigator.vibrate?.([120, 80, 120]); } catch { } if (s.voice) hear(s, 'Run. Notice something yellow.'); },
+    wakeSound() { live = true; Lab.beep(620, .16); },
+    pause(s) { const r = s.run; live = true; Lab.sound(); if (r.pausedAt === null) { r.pausedAt = Date.now(); stopAll(); } else go(r); },
+    resume(s) { live = true; Lab.sound(); s.run = s.stop; s.stop = s.sum = null; go(s.run); s.v = 'out'; },
+    skip(s) { s.run.warm = Math.floor(where(s.run).t / 1e3); if (s.run.pausedAt === null) tick(); },
+    enough(s) { end(s); }, still(s) { live = true; Lab.sound(); s.run.seen = Date.now(); s.run.cued = where(s.run).i; s.v = 'out'; Lab.awake(true); }, stopped(s) { end(s, s.run.seen); }, home(s) { s.sum = s.stop = null; s.v = 'start'; }
+  }
+});
+function hear(s, line) { Lab.speak(line).then(ok => { if (!ok) { s.voice = false; s.said = 'This phone has no voice of its own to use here, so the voice is off.'; if (s.v === 'start') api.draw(); } }); }
+let lastSave = 0, lastBeep = -1;
+function tick() {
+  const s = api.state, r = s.run; if (!r || s.v !== 'out' || r.pausedAt !== null) return;
+  const now = Date.now(); if (now - r.seen > LONG_GAP) { s.v = 'back'; api.draw(true); return; }
+  r.seen = now; const w = where(r);
+  if (w.i !== r.cued) { r.cued = w.i; cue(s, w); api.draw(); return; }   // one cue for where you are now, never the ones slept through
+  const c = document.getElementById('clock'); if (c) c.textContent = mmss(w.left);
+  document.getElementById('who')?.setAttribute('transform', `translate(${28 + w.part * 192} 91)`);
+  const sec = Math.ceil(w.left / 1e3); if (sec <= 3 && sec !== lastBeep && s.sound && live && !document.hidden) Lab.beep(500, .07, 0, .12); lastBeep = sec;
+  if (now - lastSave > 3000) { lastSave = now; api.save(); }
+}
+setInterval(tick, 200); document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+addEventListener('pagehide', () => { api.save(); Lab.hush(); });
+}
+</script></body></html>

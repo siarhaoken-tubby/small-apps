@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#f9c846">
+<title>First read</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#f9c846;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.18);--read:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif}
+body.dusk{--bg:#2f2459;--ink:#fff8e1;--go:#f9c846;--go-ink:#23123d;--soft:rgba(255,248,225,.24)}
+/* The morning sun is the page itself: low while there is something to read, up when it is read. */
+body.dawn #app{min-height:calc(100dvh - 72px);display:flex;flex-direction:column}
+body.dawn::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 50% 100%,#fff0b3 0 38vmin,#ffe08a 38.3vmin 58vmin,transparent 58.3vmin)}
+body.up::before{background:radial-gradient(circle at 50% calc(50% + 22px),#fff0b3 0 40vmin,#ffe08a 40.3vmin 60vmin,transparent 60.3vmin)}
+body.dawn .about{position:relative}
+.big{font:600 clamp(40px,12.5vw,62px)/1.04 var(--read);letter-spacing:-.02em;margin:0 0 18px}
+.big.mid{font-size:clamp(30px,8.6vw,42px);line-height:1.15}
+.passage{font:500 22px/1.55 var(--read);white-space:pre-wrap}.passage.long{font-size:19px}
+.mid-page{margin:auto 0;padding:18px 0}.foot{margin-top:auto;padding-top:22px}
+.up #app{text-align:center;position:relative}.up .foot{position:absolute;bottom:0;left:0;right:0}.up .mid-page{max-width:300px;margin:auto}
+.why{font:italic 500 19px/1.45 var(--read);border-left:4px solid var(--ink);padding-left:14px}
+.slips{display:grid;gap:10px;margin:14px 0}
+.slips button{background:#fff8e1;color:#23123d;border:0;text-align:left;font:600 21px/1.25 var(--read);padding:15px 18px;border-radius:4px 16px 16px 4px;border-left:9px solid #f08a4b;min-height:58px}
+.slips li:nth-child(3n+2) button{border-left-color:#f9c846}.slips li:nth-child(3n) button{border-left-color:#8c6bc9}
+.slip{background:#fff8e1;color:#23123d;border-radius:4px 20px 20px 4px;border-left:12px solid #f08a4b;padding:20px 20px 16px;margin:14px 0}
+.slip .t{font:600 27px/1.2 var(--read);margin:0}.slip .passage{font-size:19px;max-height:11em;overflow:auto;margin:0}.slip small{display:block;margin-top:8px}
+.kept{border:2px solid var(--ink);border-radius:18px;padding:16px 18px;margin:0 0 18px}.kept q{display:block;font:600 23px/1.3 var(--read);margin:4px 0 12px}
+.err{font-weight:700}.pg{display:grid;grid-template-columns:1fr 112px;gap:10px}
+.swap{margin-top:26px;font-size:15px}.swap .plain,.night .plain{padding-left:0}
+.night{min-height:calc(100dvh - 110px);display:flex;flex-direction:column;justify-content:center}
+body.dark{--bg:#120c26;--ink:#cbbfe6}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc, today } = Lab;
+const IDEAS = ['A poem on paper', 'Three pages of the book by the bed', 'A message to answer kindly', 'An old letter or postcard', 'A recipe you might cook this week', 'One page of a dictionary', 'A page about a place you’ve never been', 'The manual for something you own'];
+const GENTLE = ['Open the curtains and find the furthest thing you can see.', 'Drink a glass of water, slowly, standing at a window.', 'Listen for three sounds before you get up.', 'Stretch one arm, then the other, as far as they’ll go.', 'Put your feet flat on the floor and notice if it’s cold.', 'Step outside, or lean out, and smell the air.', 'Make the bed, badly is fine.', 'Hum the first tune that turns up.', 'Look at the sky and give its colour a name.', 'Warm your hands round a cup of something.'];
+const FIRST = 4, NOON = 12;                        // the morning runs from 4am to noon. Before 4am still counts as last night
+const shift = (d, n) => { d = new Date(d); d.setDate(d.getDate() + n); return d; };
+const evening = (d = new Date()) => today(d.getHours() < FIRST ? shift(d, -1) : d);   // the day an evening belongs to
+const clockMode = (d = new Date()) => d.getHours() >= FIRST && d.getHours() < NOON ? 'dawn' : 'dusk';
+const nextTurn = () => { const d = new Date(), h = d.getHours(); if (h >= NOON) d.setDate(d.getDate() + 1); d.setHours(h >= FIRST && h < NOON ? NOON : FIRST, 0, 0, 0); return +d; };
+const mode = s => s.hand && s.hand.until > Date.now() ? s.hand.mode : clockMode();
+const text = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+
+const FILE = /^(?!www\.)[^\/?#]+\.(txt|md|pdf|docx?|xlsx?|pptx?|csv|rtf|odt|epub|mobi|pages|numbers|key|jpe?g|png|gif|heic|webp|svg|mp[34]|m4a|wav|mov|zip|html?|css|js|json|xml|py|log)$/i;   // "notes.txt" is a file, not a site
+/** Drops the full stop or bracket of the sentence round a link, but keeps a bracket the address opened itself. */
+const trimLink = u => { const n = c => u.split(c).length; while (/[.,;:!?'’”]$/.test(u) || u.endsWith(')') && n(')') > n('(')) u = u.slice(0, -1); return u; };
+/** The first web address in some pasted text, or null. Only http and https are ever turned into a link. */
+const webIn = t => {
+  const bare = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([\/?#]\S*)?$/i.test(t.trim()) && !FILE.test(t.trim()) ? 'https://' + t.trim() : null, found = bare || t.match(/https?:\/\/[^\s<>"]+/i)?.[0];
+  try { const u = new URL(trimLink(found)); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? { href: u.href, host: u.hostname.replace(/^www\./, ''), only: bare || t.trim() === found } : null; } catch { return null; }
+};
+const home = s => mode(s) === 'dusk' ? (s.pick && !s.pick.read ? 'set' : 'start') : s.pick && !s.pick.read ? 'morning' : s.read === today() ? 'done' : 'gentle';
+const stamp = s => mode(s) + (mode(s) === 'dusk' ? evening() : today());   // no change at midnight, so nobody is interrupted while choosing
+// A line still being written when the morning ends is kept as it stands, for that day's evening.
+const settle = s => { const day = s.seen.slice(4); if (s.v === 'keep' && s.keep.trim() && /^\d{4}-\d\d-\d\d$/.test(day)) { s.line = { text: s.keep.trim(), day }; s.keep = ''; } s.v = home(s); s.seen = stamp(s); s.err = ''; };
+const choose = (s, pick) => { s.pick = { ...pick, read: false }; s.why = ''; s.err = ''; s.v = 'set'; };
+const finished = s => { if (s.pick) s.pick.read = true; s.read = today(); s.keep = ''; s.v = 'done'; };
+
+const pageNo = p => /^(\d|[ivxlc]+$)/i.test(p);        // "41" is a page, "Prologue" is a place to start
+const what = (p, slip) => {
+  if (p.kind === 'idea') return slip ? `<p class="t">${esc(p.text)}</p>` : `<h1 class="big">${esc(p.text)}</h1>`;
+  if (p.kind === 'book') return slip ? `<p class="t">${esc(p.text)}</p>${p.page ? `<small>Start at ${pageNo(p.page) ? 'page ' : ''}${esc(p.page)}</small>` : ''}` : `<h1 class="big ${p.text.length > 28 ? 'mid' : ''}">${esc(p.text)}</h1>${p.page ? `<p style="font-size:24px">${pageNo(p.page) ? 'Page' : 'Start at'} <b>${esc(p.page)}</b></p>` : ''}`;
+  const w = webIn(p.text);
+  if (w?.only) return slip ? `<p class="t">A page on ${esc(w.host)}</p><small>${esc(w.href.length > 90 ? w.href.slice(0, 90) + '…' : w.href)}</small>` : `<h1 class="big mid">One page on ${esc(w.host)}</h1>`;
+  return slip ? `<p class="passage">${esc(p.text)}</p>` : `<h1 class="hide">Your first read</h1><p class="passage ${p.text.length > 500 ? 'long' : ''}">${esc(p.text)}</p>`;
+};
+const swap = s => `<p class="swap">${s.hand && s.hand.until > Date.now() ? 'You switched this by hand. It goes back to following the clock later.' : `Showing the ${mode(s) === 'dusk' ? 'evening' : 'morning'} side, going by the clock.`} <button class="plain" data-a="swap">Show the ${mode(s) === 'dusk' ? 'morning' : 'evening'} side</button></p>`;
+const lampScene = `<svg class="art" viewBox="0 0 400 200" style="aspect-ratio:2" aria-hidden="true"><path fill="#463681" d="M0 0h400v200H0z"/><path fill="#1c1440" d="M34 18h120v112H34z"/><circle cx="112" cy="54" r="19" fill="#fff1b8"/><circle cx="103" cy="49" r="17" fill="#1c1440"/><path fill="#6d4a94" d="M34 108q34-20 62-6t58-6v34H34z"/><path d="M34 18h120v112H34zM94 18v112" fill="none" stroke="#fff8e1" stroke-width="7"/><path fill="#f9c846" opacity=".28" d="m262 74-74 90h220l-66-90z"/><path fill="#f9c846" d="M274 26h56l22 50H252z"/><path fill="#e0a92a" d="M312 26h18l22 50h-28z"/><path fill="#fff8e1" d="M298 76h9v78h-9z"/><path fill="#fff8e1" d="M276 152h52v10h-52z"/><path fill="#8c4a35" d="M160 162h240v38H160z"/><path fill="#b0644a" d="M160 162h240v9H160z"/><path fill="#c0392f" d="M178 144h78v18h-78z"/><path fill="#fff8e1" d="M184 148h72v10h-72z"/><path fill="#2f8f83" d="M186 128h64v16h-64z"/><path fill="#fff8e1" d="M191 132h59v8h-59z"/></svg>`;
+
+const api = Lab.app({
+  id: 'first-read', title: 'First read',
+  about: 'A bet that the phone wins the morning because nothing else was chosen. It helped if, a few mornings running, you read the thing you picked before you read anything else.',
+  fresh: () => ({ v: clockMode() === 'dusk' ? 'start' : 'gentle', tab: 'idea', paste: '', book: '', page: '', why: '', keep: '', pick: null, read: '', line: null, hand: null, seen: '', err: '' }),
+  fix(s) {
+    for (const [k, n] of [['paste', 3000], ['book', 120], ['page', 20], ['why', 200], ['keep', 200], ['read', 10], ['seen', 20]]) s[k] = text(s[k], n);
+    const p = s.pick; s.pick = p && ['idea', 'book', 'paste'].includes(p.kind) && text(p.text, 3000).trim() ? { kind: p.kind, text: text(p.text, 3000), page: text(p.page, 20), read: p.read === true } : null;
+    s.line = s.line && text(s.line.text, 200).trim() && /^\d{4}-\d\d-\d\d$/.test(s.line.day) ? { text: text(s.line.text, 200), day: s.line.day } : null;
+    s.hand = s.hand && ['dawn', 'dusk'].includes(s.hand.mode) && s.hand.until <= nextTurn() ? { mode: s.hand.mode, until: +s.hand.until } : null;
+    if (!['idea', 'book', 'paste'].includes(s.tab)) s.tab = 'idea';
+    s.err = ''; if (!(s.v === 'keep' && s.seen === stamp(s))) settle(s);
+  },
+  views: {
+    start: s => `${s.line?.day === evening() ? `<section class="kept" aria-label="A line from this morning"><b>From this morning’s read</b><q>${esc(s.line.text)}</q><button data-a="lineGone">Thanks, put it away</button></section>` : lampScene}
+      <h1>What will you read first tomorrow?</h1><p>Choose it now, and it’ll be the only thing here in the morning.</p>${s.pick && !s.pick.read ? '<button data-a="back">Keep the one I had</button>' : ''}
+      <div class="chips" role="group" aria-label="Kinds of thing to read">${[['idea', 'Ideas'], ['book', 'A book'], ['paste', 'A link or some lines']].map(([k, n]) => `<button data-a="tab" data-i="${k}" aria-pressed="${s.tab === k}">${n}</button>`).join('')}</div>
+      ${s.tab === 'idea' ? `<ul class="slips">${IDEAS.map((t, i) => `<li><button data-a="idea" data-i="${i}" style="width:100%">${t}</button></li>`).join('')}</ul>`
+        : s.tab === 'book' ? `<form><div class="pg"><div><label for="book">Which book</label><input id="book" data-f="book" maxlength="120" value="${esc(s.book)}" autocomplete="off"></div><div><label for="page">Page</label><input id="page" data-f="page" maxlength="20" value="${esc(s.page)}" autocomplete="off"></div></div><p class="small" style="margin-top:12px">Put it by the bed before you sleep.</p><p class="err" role="status">${esc(s.err)}</p><button class="go" data-a="book" style="width:100%">Read this tomorrow</button></form>`
+        : `<label for="paste">Paste a link, or a few lines to read</label><textarea id="paste" data-f="paste" maxlength="3000" rows="6">${esc(s.paste)}</textarea><p class="err" role="status">${esc(s.err)}</p><button class="go" data-a="paste" style="width:100%">Read this tomorrow</button>`}
+      ${swap(s)}`,
+    set: s => `${s.line?.day === evening() ? `<section class="kept" aria-label="A line from this morning"><b>From this morning’s read</b><q>${esc(s.line.text)}</q><button data-a="lineGone">Thanks, put it away</button></section>` : ''}<h1>It’s waiting for you</h1><p>This will be the only thing here in the morning.</p>
+      <div class="slip">${what(s.pick, true)}</div>
+      <label for="why">Why this one? Only if you want to say</label><input id="why" data-f="why" maxlength="200" value="${esc(s.why)}" autocomplete="off">
+      <div class="stack"><button class="go" data-a="night">Good night</button><button data-a="change">Choose something else</button></div>${swap(s)}`,
+    night: s => `<div class="night"><h1>Good night.</h1><p>${s.pick?.kind === 'book' || /book|paper|letter|dictionary|recipe|manual/.test(s.pick?.text) && s.pick?.kind === 'idea' ? 'Put it where your hand will find it. ' : ''}Screen down now.</p><p><button class="plain" data-a="back">Wait, change it</button></p></div>`,
+    morning: s => { const w = s.pick.kind === 'paste' && webIn(s.pick.text); return `<div class="mid-page">${what(s.pick)}${s.why ? `<p class="why">${esc(s.why)}</p>` : ''}</div>
+      <div class="foot"><div class="stack">${w ? `<a class="btn go" href="${esc(w.href)}" target="_blank" rel="noopener noreferrer">Open ${esc(w.host)}</a><button data-a="read">I’ve read it</button>` : `<button class="go" data-a="read">I’ve read it</button>`}</div></div>`; },
+    gentle: s => `<div class="mid-page"><h1 class="big mid">${GENTLE[Math.floor(Date.parse(today()) / 864e5) % GENTLE.length]}</h1><p>Nothing’s been chosen to read this morning. Just this.</p></div><div class="foot"><div class="stack"><button class="go" data-a="gentle">Done</button><button data-a="swap">Choose something for tomorrow</button></div></div>`,
+    done: s => `<div class="mid-page"><h1 class="big mid">That’s the first thing. Up you get.</h1></div><div class="foot">${s.line?.day === today() ? '<p class="small">Your line will be here this evening.</p>' : s.pick?.read ? '<button class="plain" data-a="toKeep">Keep one line from it for today</button><br>' : ''}${s.pick?.read ? '<button class="plain" data-a="unread">Not quite finished</button>' : ''}</div>`,
+    keep: s => `<div class="mid-page"><h1>One line to try today</h1><p>You’ll see it once more this evening, then it’s gone.</p><label for="keep">The line, or your own version of it</label><textarea id="keep" data-f="keep" maxlength="200">${esc(s.keep)}</textarea><p class="err" role="status">${esc(s.err)}</p><div class="stack"><button class="go" data-a="saveLine">Keep it for today</button><button data-a="noLine">Never mind</button></div></div>`
+  },
+  drawn(s) {
+    const m = mode(s), c = document.body.classList; c.toggle('dusk', m === 'dusk'); c.toggle('dawn', m === 'dawn'); c.toggle('up', s.v === 'done'); c.toggle('dark', s.v === 'night');
+    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+    if (m === 'dawn' && !document.getElementById('side')) { const d = document.createElement('div'); d.id = 'side'; document.querySelector('.wrap').append(d); d.addEventListener('click', e => { if (e.target.closest('button')) { turn(api.state); api.draw(true); } }); }
+    const side = document.getElementById('side'); if (side) side.innerHTML = m === 'dawn' ? swap(s) : '';   // below the fold, so the morning stays clear
+  },
+  actions: {
+    tab(s, k) { s.tab = k; s.err = ''; }, idea(s, i) { choose(s, { kind: 'idea', text: IDEAS[i], page: '' }); },
+    book(s) { if (!s.book.trim()) { s.err = 'Which book?'; return; } choose(s, { kind: 'book', text: s.book.trim(), page: s.page.trim().replace(/^(pages?|pp?|pg)(\.\s*|\s+|(?=\d))/i, '') }); s.book = s.page = ''; },
+    paste(s) { if (!s.paste.trim()) { s.err = 'Paste something in the box first.'; return; } choose(s, { kind: 'paste', text: s.paste.trim(), page: '' }); s.paste = ''; },
+    night(s) { s.v = 'night'; }, back(s) { s.v = 'set'; },
+    change(s) { const p = s.pick; s.tab = p.kind; if (p.kind === 'book') { s.book = p.text; s.page = p.page; } if (p.kind === 'paste') s.paste = p.text; s.v = 'start'; },
+    read(s) { finished(s); }, gentle(s) { s.pick = null; finished(s); }, unread(s) { s.pick.read = false; s.read = ''; s.v = 'morning'; },
+    toKeep(s) { s.v = 'keep'; }, noLine(s) { s.v = 'done'; },
+    saveLine(s) { if (!s.keep.trim()) { s.err = 'Write a line first, or tap Never mind.'; return; } s.line = { text: s.keep.trim(), day: today() }; s.keep = ''; s.err = ''; s.v = 'done'; if (s.seen !== stamp(s)) settle(s); },
+    lineGone(s) { s.line = null; }, swap(s) { turn(s); }
+  }
+});
+function turn(s) { const to = mode(s) === 'dusk' ? 'dawn' : 'dusk'; s.hand = to === clockMode() ? null : { mode: to, until: nextTurn() }; settle(s); }
+// A tab left open overnight has to wake up on the morning side.
+// Nobody is moved on by the clock while they are still typing a line.
+const wake = e => { if (!e && document.activeElement?.id === 'keep') return; if (!document.hidden && api.state.seen !== stamp(api.state)) { settle(api.state); api.draw(true); } };
+document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); setInterval(() => wake(), 30000);
+}
+</script></body></html>

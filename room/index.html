@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#e6b89c">
+<title>Move the room</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#e6b89c;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}.head h1{font-size:28px;margin:4px 0}.head{margin-bottom:8px;row-gap:2px}
+.tag{background:#23123d;color:#fff8e1;font-weight:700;font-size:13px;padding:3px 9px;border-radius:99px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}.tabs button{min-height:46px;padding:4px 8px}
+#plan{display:block;width:100%;height:auto;max-height:56dvh;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#plan [data-p]{cursor:grab;outline:0;touch-action:none}#plan [data-p]:focus-visible .ring{stroke:#23123d;stroke-dasharray:none}
+#plan .off{pointer-events:none}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.tools button{padding:6px}
+.panel{background:#fff8e1;border-radius:18px;padding:12px 14px 14px;margin:10px 0}.panel h2{margin:0 0 2px}.panel p{margin:0 0 8px;font-size:15px}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}.pad button{padding:0;font-size:15px;white-space:nowrap}#far,#read{min-height:45px}.panel #read{margin:8px 0 0}.pad svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three label{margin:8px 0 4px;font-size:15px}
+.notes li{border-left:5px solid #a3241b;padding:2px 0 2px 12px;margin:8px 0}
+.kit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}@media(min-width:560px){.kit{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kit button{background:#fff8e1;color:#23123d;border:0;padding:8px 8px 10px;font-size:16px;line-height:1.2}.kit .off{display:none}.kit svg{display:block;width:100%;height:92px;margin-bottom:6px}.kit small{display:block;font-weight:500;font-size:14px}
+.open{background:#fff8e1;border-radius:18px;padding:14px;margin:12px 0}.open .chips button{border-color:#23123d}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);border:3px solid #23123d;border-radius:10px;overflow:hidden;margin:12px 0}.strip button{border:0;border-radius:0;padding:0;min-height:56px;position:relative}
+.strip button[aria-pressed=true]::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;background:#fff8e1;border:4px solid #23123d}.strip button:focus-visible{outline-offset:-5px;outline-color:#23123d;box-shadow:inset 0 0 0 2px #fff8e1}
+#wall{display:block;width:100%;height:auto;max-height:46dvh;border-radius:14px;position:sticky;top:0;z-index:1;background:var(--bg)}
+input[type=color]{padding:4px;height:50px}
+.where{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.where button{background:#fff8e1;border-color:#23123d;color:#23123d;padding:10px 8px 14px;min-height:140px;line-height:1.2}.where svg{display:block;width:88px;height:72px;margin:0 auto 6px}.where small{display:block;font-weight:500}
+.dots{display:flex;gap:6px;margin:10px 0}.dots i{flex:1;height:10px;border-radius:5px;background:rgba(35,18,61,.2)}.dots i.on{background:#23123d}
+.lift li{background:#fff8e1;border-radius:8px;padding:10px 14px;margin:8px 0}.lift b{display:block}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab, TIGHT = 60, CLOSED = 15, WALLT = 12, MAX = 40, TALL = 250;     // everything is in centimetres
+/* ---- Drawing. Each piece is drawn from above, centred on 0,0, with its back at the top. ---- */
+const O = 'stroke="#23123d" stroke-width="2.5"', n1 = v => Math.round(v * 10) / 10;
+const rc = (x, y, w, h, r, f, e = '') => `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(Math.max(0, w))}" height="${n1(Math.max(0, h))}" rx="${r}" fill="${f}" ${e}/>`;
+const ci = (x, y, r, f, e = '') => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(Math.max(0, r))}" fill="${f}" ${e}/>`;
+const pa = (d, f, e = '') => `<path d="${d}" fill="${f}" ${e}/>`;
+const seat = (w, d, [body, back, cush], pillow) => {
+  const b = Math.min(24, d * .27), a = Math.min(20, w * .17), n = Math.max(1, Math.round((w - 2 * a) / 68)), c = (w - 2 * a) / n;
+  return rc(-w / 2, -d / 2, w, d, 12, body, O) + Array.from({ length: n }, (_, i) => rc(-w / 2 + a + i * c, -d / 2 + b - 3, c, d - b, 8, cush, O)).join('') + rc(-w / 2, -d / 2, w, b, 11, back, O) + rc(-w / 2, -d / 2, a, d - 2, 9, body, O) + rc(w / 2 - a, -d / 2, a, d - 2, 9, body, O)
+    + (pillow && w > 60 ? `<g transform="translate(${n1(-w / 2 + a + 17)} ${n1(-d / 2 + b + 12)}) rotate(16)">${rc(-15, -12, 30, 24, 7, pillow, O)}</g>` + (w > 130 ? `<g transform="translate(${n1(w / 2 - a - 17)} ${n1(-d / 2 + b + 12)}) rotate(-14)">${rc(-15, -12, 30, 24, 7, pillow, O)}</g>` : '') : '');
+};
+const spines = (x0, x1, y, h) => { const c = ['#c0392f', '#2f8f83', '#ffd23f', '#fff8e1', '#5a3478', '#f08a4b', '#3f6fb5']; let x = x0, i = 0, out = ''; while (x < x1 - 3) { const w = Math.min(x1 - x, [6, 4, 8, 5, 7][i % 5]); out += rc(x, y + [0, 3, 1, 4][i % 4], w, h - [0, 3, 1, 4][i % 4], 1, c[(i * 3) % 7], 'stroke="#23123d" stroke-width="1"'); x += w; i++; } return out; };
+const wood = (w, d, f = '#c98d5a', r = 5) => rc(-w / 2, -d / 2, w, d, r, f, O);
+/** Stretches a drawing made at one size to the real one, so it fills the same space the gaps are measured from. */
+const fill = (W, D, svg) => (w, d) => `<g transform="scale(${(w / W).toFixed(4)} ${(d / D).toFixed(4)})">${svg}</g>`;
+const KIT = {
+  sofa: { n: 'Sofa', w: 200, d: 90, h: 82, draw: (w, d) => seat(w, d, ['#2f8f83', '#1f6b62', '#4db3a5'], '#ffd23f') },
+  armchair: { n: 'Armchair', w: 80, d: 80, h: 85, draw: (w, d) => seat(w, d, ['#e0522f', '#b23a1d', '#ff8a66']) },
+  coffee: { n: 'Coffee table', w: 100, d: 55, h: 42, draw: (w, d) => wood(w, d, '#c98d5a', 10) + rc(-w / 2 + 5, -d / 2 + 5, w - 10, d - 10, 6, '#dba873') + `<g transform="translate(${n1(-w * .22)} 0) rotate(-12)">${rc(-13, -9, 26, 18, 2, '#3f6fb5', O)}${rc(-13, -9, 6, 18, 2, '#294c82')}</g>` + ci(w * .24, d * .08, 7, '#fff8e1', O) + ci(w * .24, d * .08, 4, '#7a4a2c') },
+  dining: { n: 'Dining table', w: 140, d: 160, h: 75, draw: (w, d) => { const c = d >= 130 ? 38 : 0, k = Math.max(1, Math.floor(w / 62)), x = i => -w / 2 + w / k * (i + .5), all = c ? Array.from({ length: k }, (_, i) => i) : []; return all.map(i => [1, -1].map(s => `<g transform="translate(${n1(x(i))} 0) scale(1 ${s})">${rc(-21, -d / 2 + 4, 42, 46, 8, '#e0522f', O)}${rc(-23, -d / 2, 46, 9, 4, '#b23a1d', O)}</g>`).join('')).join('') + rc(-w / 2, -d / 2 + c, w, d - 2 * c, 8, '#c98d5a', O) + rc(-w / 2 + 5, -d / 2 + c + 5, w - 10, d - 2 * c - 10, 4, '#dba873') + all.map(i => [1, -1].map(s => ci(x(i), s * (d / 2 - c - 18), 11, '#fff8e1', O) + ci(x(i), s * (d / 2 - c - 18), 6, '#eadfbd')).join('')).join(''); } },
+  console: { n: 'TV console', w: 160, d: 40, h: 50, draw: (w, d) => wood(w, d, '#8c5a3c', 3) + rc(-w / 2 + 3, -d / 2 + 3, w - 6, d - 13, 2, '#a66e4b') + [-.25, 0, .25].map(x => pa(`M${n1(x * w)} ${n1(d / 2 - 9)}v9`, 'none', O)).join('') + [-.375, -.125, .125, .375].map(x => ci(x * w, d / 2 - 4.5, 2, '#ffd23f')).join('') },
+  tv: { n: 'TV', w: 122, d: 22, h: 72, draw: (w, d) => `<g class="off">${pa(`M${n1(-w / 2)} 4 ${n1(-w / 2 - 14)} 62h${n1(w + 28)}L${n1(w / 2)} 4z`, '#fff8e1', 'opacity=".38"')}</g>` + rc(-w * .22, -d / 2, w * .44, d, 5, '#4a3a68', O) + rc(-w / 2, -5, w, 9, 2, '#160a29', O) + rc(-w / 2 + 2, 2, w - 4, 3, 1, '#8fd0f5') },
+  bookcase: { n: 'Bookcase', w: 80, d: 30, h: 180, draw: (w, d) => wood(w, d, '#8c5a3c', 2) + rc(-w / 2 + 4, -d / 2 + 4, w - 8, d - 7, 1, '#4f2f1c') + spines(-w / 2 + 5, w / 2 - 5, -d / 2 + 6, d - 10) },
+  speaker: { n: 'Tall speaker', w: 24, d: 32, h: 100, draw: (w, d) => `<g class="off">${pa(`M-9 ${n1(d / 2 + 7)}q9 7 18 0M-15 ${n1(d / 2 + 14)}q15 12 30 0`, 'none', 'stroke="#23123d" stroke-width="3" stroke-linecap="round"')}</g>` + rc(-w / 2, -d / 2, w, d, 4, '#23123d', O) + rc(-w / 2 + 3, -d / 2 + 3, w - 6, d - 12, 2, '#5b4a80') + pa(`M${n1(-w / 2 + 2)} ${n1(d / 2 - 6)}q${n1(w / 2 - 2)} 7 ${n1(w - 4)} 0`, '#b9a5f5', 'stroke="#b9a5f5" stroke-width="3"') },
+  rug: { n: 'Rug', w: 230, d: 160, h: 2, flat: true, draw: (w, d) => { let f = ''; for (let y = -d / 2 + 3; y < d / 2; y += 7) f += `M${n1(-w / 2)} ${n1(y)}h${n1(w)}`; const k = Math.max(1, Math.round((w - 60) / 46)), s = (w - 60) / k; return pa(f, 'none', 'stroke="#fff8e1" stroke-width="2.5"') + rc(-w / 2 + 6, -d / 2, w - 12, d, 2, '#b8443a') + rc(-w / 2 + 14, -d / 2 + 8, w - 28, d - 16, 2, 'none', 'stroke="#ffd9a0" stroke-width="4"') + Array.from({ length: k }, (_, i) => { const x = -w / 2 + 30 + s * (i + .5), r = Math.min(s / 2 - 3, d / 2 - 20); return r > 4 ? pa(`M${n1(x)} ${n1(-r)}l${n1(r)} ${n1(r)} ${n1(-r)} ${n1(r)} ${n1(-r)} ${n1(-r)}z`, '#7f2a2f') + pa(`M${n1(x)} ${n1(-r / 2)}l${n1(r / 2)} ${n1(r / 2)} ${n1(-r / 2)} ${n1(r / 2)} ${n1(-r / 2)} ${n1(-r / 2)}z`, '#ffd9a0') : ''; }).join(''); } },
+  bed: { n: 'Bed', w: 152, d: 200, h: 100, draw: (w, d) => { if (d < 110) return fill(w, 110, KIT.bed.draw(w, 110))(w, d); const two = w >= 120, pw = two ? w / 2 - 14 : w - 24; return rc(-w / 2, -d / 2, w, d, 8, '#fff8e1', O) + (two ? [-w / 4, w / 4] : [0]).map(x => rc(x - pw / 2, -d / 2 + 15, pw, 36, 12, '#ffffff', O)).join('') + rc(-w / 2, -d / 2 + 62, w, d - 62, 8, '#3f6fb5', O) + rc(-w / 2, -d / 2 + 62, w, 24, 6, '#9dbdea', O) + pa(`M${n1(-w * .2)} ${n1(-d / 2 + 90)}v${n1(d - 100)}M${n1(w * .18)} ${n1(-d / 2 + 90)}v${n1(d - 100)}`, 'none', 'stroke="#294c82" stroke-width="3" stroke-linecap="round"') + rc(-w / 2, -d / 2, w, 9, 4, '#7a4a2c', O); } },
+  wardrobe: { n: 'Wardrobe', w: 100, d: 60, h: 200, draw: (w, d) => { let x = -w / 2 + 14, i = 0, h = ''; for (; x < w / 2 - 8; x += 10, i++) h += pa(`M${n1(x)} ${n1(-d / 2 + 11)}l4 ${n1(d - 26)}`, 'none', `stroke="${['#e0522f', '#fff8e1', '#3f6fb5', '#ffd23f', '#2f8f83'][i % 5]}" stroke-width="6" stroke-linecap="round"`); return wood(w, d, '#8c5a3c', 3) + rc(-w / 2 + 5, -d / 2 + 5, w - 10, d - 14, 2, '#3b2214') + pa(`M${n1(-w / 2 + 5)} -3h${n1(w - 10)}`, 'none', 'stroke="#d8ccaa" stroke-width="3"') + h + pa(`M0 ${n1(d / 2 - 9)}v9`, 'none', O); } },
+  desk: { n: 'Desk', w: 120, d: 60, h: 75, draw: (w, d) => wood(w, d, '#dba873', 4) + rc(-14, -d / 2 + 7, 28, 10, 3, '#5b4a80') + rc(-31, -d / 2 + 13, 62, 6, 2, '#160a29', O) + rc(-22, d / 2 - 25, 44, 14, 3, '#fff8e1', O) + pa(`M-17 ${n1(d / 2 - 20)}h34M-17 ${n1(d / 2 - 16)}h34`, 'none', 'stroke="#8a7aa8" stroke-width="2" stroke-dasharray="4 2"') + rc(28, d / 2 - 24, 8, 12, 4, '#23123d') + ci(-w / 2 + 14, -d / 2 + 16, 7, '#e0522f', O) },
+  chair: { n: 'Desk chair', w: 56, d: 56, h: 90, draw: fill(56, 56, ((w, d) => [0, 72, 144, 216, 288].map(a => `<g transform="rotate(${a})">${pa(`M0 0V${n1(d / 2 - 4)}`, 'none', 'stroke="#23123d" stroke-width="5" stroke-linecap="round"')}${ci(0, d / 2 - 4, 4, '#23123d')}</g>`).join('') + rc(-w * .36, -d * .3, w * .72, d * .66, 13, '#7a57b8', O) + pa(`M${n1(-w * .36)} ${n1(-d * .24)}Q0 ${n1(-d * .56)} ${n1(w * .36)} ${n1(-d * .24)}`, 'none', 'stroke="#23123d" stroke-width="13" stroke-linecap="round"') + pa(`M${n1(-w * .36)} ${n1(-d * .24)}Q0 ${n1(-d * .56)} ${n1(w * .36)} ${n1(-d * .24)}`, 'none', 'stroke="#5a3478" stroke-width="8" stroke-linecap="round"'))(56, 56)) },
+  plant: { n: 'Plant', w: 45, d: 45, h: 110, round: true, draw: fill(45, 45, ci(0, 0, 13.5, '#c8643c', O) + ci(0, 0, 9.9, '#4f2f1c') + [0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => `<g transform="rotate(${i * 45})">${pa(`M0 0Q${i % 2 ? 9 : 11} -12 0 ${i % 2 ? -18 : -22.500}Q${i % 2 ? -9 : -11} -12 0 0z`, i % 2 ? '#58b27c' : '#2f7d4f', 'stroke="#1c4a30" stroke-width="1.500"')}</g>`).join('')) },
+  lamp: { n: 'Floor lamp', w: 40, d: 40, h: 155, round: true, draw: fill(40, 40, (w => `<g class="off">${ci(0, 0, w * 1.25, '#fff1b8', 'opacity=".45"')}</g>` + ci(0, 0, w / 2, '#ffd23f', O) + pa([0, 60, 120, 180, 240, 300].map(a => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return `M${n1(c * w * .2)} ${n1(s * w * .2)}L${n1(c * w * .46)} ${n1(s * w * .46)}`; }).join(''), 'none', 'stroke="#e0a92a" stroke-width="2.500"') + ci(0, 0, w * .2, '#ffffff', O))(40)) },
+  cat: { n: 'Cat tree', w: 50, d: 50, h: 150, draw: fill(50, 50, rc(-25, -25, 50, 50, 6, '#a77f58', O) + ci(-13, -13, 9, '#e8cfa8', O) + ci(-13, -13, 4, '#a77f58') + ci(5, 5, 19, '#f1dcc0', O) + pa('M-6 13a13 12 0 1 1 20 4q8-2 6-9', '#f08a4b', 'stroke="#23123d" stroke-width="2.200" stroke-linecap="round"') + pa('M-9 2-8-8l6 4h5l6-4 0 11a8 7 0 0 1-18-1z', '#f08a4b', 'stroke="#23123d" stroke-width="2.200" stroke-linejoin="round"') + pa('M-4 2v1M4 2v1', 'none', 'stroke="#23123d" stroke-width="2.500" stroke-linecap="round"')) },
+  box: { n: 'Something else', w: 60, d: 40, h: 80, draw: (w, d) => rc(-w / 2, -d / 2, w, d, 3, '#d8bd92', O) + pa(`M${n1(-w / 2)} ${n1(-d / 2)}L${n1(w / 2)} ${n1(d / 2)}M${n1(w / 2)} ${n1(-d / 2)}L${n1(-w / 2)} ${n1(d / 2)}`, 'none', 'stroke="#a5814f" stroke-width="2"') }
+};
+const SMALL = ['speaker', 'lamp', 'plant', 'tv', 'cat', 'chair', 'box'], ONTOP = { tv: ['console', 'desk', 'bookcase', 'coffee', 'box'], chair: ['desk', 'dining'] };
+const COLOURS = [['Chalk', '#f3efe4'], ['Oat', '#e3d5b8'], ['Butter', '#f4dd8f'], ['Blush', '#e8bfb3'], ['Clay', '#c9805f'], ['Brick', '#a54c38'], ['Plum', '#5f3d56'], ['Pale sky', '#b4cfdf'], ['Sage', '#a9b894'], ['Sea', '#4f7f8c'], ['Forest', '#3f5b49'], ['Ink blue', '#2b3a5c'], ['Stone', '#b9b2a7'], ['Soot', '#45454a']];
+const WALLS = { n: 'Top', e: 'Right', s: 'Bottom', w: 'Left' };
+
+/* ---- Measuring. Quarter turns only, so every footprint is a plain rectangle. ---- */
+const box = p => { const [w, d] = p.r % 180 ? [p.d, p.w] : [p.w, p.d]; return { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - d / 2, y1: p.y + d / 2, w, d }; };
+const clampIn = (p, room) => { const b = box(p), fit = (v, half, max) => half * 2 >= max ? max / 2 : Math.min(max - half, Math.max(half, v)); p.x = fit(p.x, b.w / 2, room.w); p.y = fit(p.y, b.d / 2, room.d); return p; };
+/** Bigger than the room one way or the other. It keeps its real size, sits in the middle and is drawn through the walls. */
+const tooBig = (p, room) => { const b = box(p); return b.w > room.w || b.d > room.d; };
+const over = (a, b, e = 1) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > e && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > e;
+const wallLen = (room, wall) => wall === 'n' || wall === 's' ? room.w : room.d;
+/** A rectangle seen from one wall: a runs along the wall, b goes into the room. */
+const fromWall = (b, wall, room) => wall === 'n' ? { a0: b.x0, a1: b.x1, b0: b.y0 } : wall === 's' ? { a0: b.x0, a1: b.x1, b0: room.d - b.y1 } : wall === 'w' ? { a0: b.y0, a1: b.y1, b0: b.x0 } : { a0: b.y0, a1: b.y1, b0: room.w - b.x1 };
+const onPlan = (a, b, wall, room) => wall === 'n' ? [a, b] : wall === 's' ? [a, room.d - b] : wall === 'w' ? [b, a] : [room.w - b, a];
+const nameOf = (p, list) => { const same = list.filter(q => q.t === p.t && (q.name || '') === (p.name || '')), base = p.name || KIT[p.t].n; return same.length > 1 ? `${base} ${same.indexOf(p) + 1}` : base; };
+const the = (p, list) => { const n = nameOf(p, list); return p.name ? n : (/\d$/.test(n) ? '' : 'the ') + n.replace(/^(?!TV)./, c => c.toLowerCase()); };
+const doorHit = (o, p, room) => { const f = fromWall(box(p), o.wall, room), [u0, u1] = o.hinge ? [o.at + o.len - f.a1, o.at + o.len - f.a0] : [f.a0 - o.at, f.a1 - o.at]; if (u1 <= 1) return false; const u = Math.max(0, u0), b = Math.max(0, f.b0); return o.out ? u < o.len - 1 && b < TIGHT : Math.hypot(u, b) < o.len - 1; };
+
+/* ---- Walking. A person is a circle about 45 cm across; the map holds every place its middle can be, 2 cm apart. ---- */
+const BODY = 21.5, CELL = 2, OPEN = 3000 / (CELL * CELL);   // OPEN: a clear metre square leaves the middle about 3000 square cm to move in
+const walkMap = (solid, room) => {
+  const nx = Math.floor((room.w - 2 * BODY) / CELL) + 1, ny = Math.floor((room.d - 2 * BODY) / CELL) + 1, area = new Int32Array(nx * ny), areas = [], todo = [];   // 0 not seen yet, -1 taken, then the number of the area
+  solid.map(box).forEach(b => { const lo = v => Math.max(0, Math.floor((v - 2 * BODY) / CELL)), hi = (v, n) => Math.min(n - 1, Math.ceil(v / CELL)); for (let j = lo(b.y0); j <= hi(b.y1, ny); j++) for (let i = lo(b.x0); i <= hi(b.x1, nx); i++) { const x = BODY + i * CELL, y = BODY + j * CELL; if (Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < BODY) area[j * nx + i] = -1; } });
+  for (let c = 0; c < area.length; c++) if (!area[c]) {
+    const id = areas.length + 1; let size = 0; area[c] = id; todo.push(c);
+    while (todo.length) { const at = todo.pop(), i = at % nx, j = (at - i) / nx; size++; for (let y = Math.max(0, j - 1); y <= Math.min(ny - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(nx - 1, i + 1); x++) { const n = y * nx + x; if (!area[n]) { area[n] = id; todo.push(n); } } }
+    areas.push({ id, size, cell: c });
+  }
+  /** The areas you can step into through a door. */
+  const through = o => { const found = new Set(), mid = o.at + o.len / 2, half = Math.max(0, o.len / 2 - BODY); for (let a = mid - half; a <= mid + half; a += CELL / 2) { const [x, y] = onPlan(a, BODY, o.wall, room), put = (v, n) => Math.min(n - 1, Math.max(0, Math.round((v - BODY) / CELL))), id = area[put(y, ny) * nx + put(x, nx)]; if (id > 0) found.add(id); } return found; };
+  return { area, areas, through };
+};
+/** Big open areas you can't walk to, from each door in turn, and the pieces that shut them off. With no door, from the biggest area. */
+const shutOff = (solid, room, opens, on) => {
+  const now = walkMap(solid, room), main = now.areas.filter(a => a.size >= OPEN).sort((a, b) => b.size - a.size), doors = opens.filter(o => o.t === 'door'), without = new Map();
+  const lift = p => { if (!without.has(p)) without.set(p, walkMap(solid.filter(q => q !== p && !on(q, p)), room)); return without.get(p); };
+  return (doors.length ? doors : main.length ? [null] : []).flatMap(o => {
+    const reach = m => o ? m.through(o) : new Set([m.area[main[0].cell]]), from = reach(now); if (!from.size) return [{ o, shut: true, by: [] }];
+    return main.filter(a => !from.has(a.id)).map(a => ({ o, by: solid.filter(p => { const m = lift(p); return reach(m).has(m.area[a.cell]); }) }));
+  });
+};
+/** Whether a point is in the quarter circle a door sweeps. */
+const swept = (o, x, y, room) => { const f = fromWall({ x0: x, x1: x, y0: y, y1: y }, o.wall, room), u = o.hinge ? o.at + o.len - f.a0 : f.a0 - o.at, v = o.out ? -f.b0 : f.b0; return u > 0 && v > 0 && Math.hypot(u, v) < o.len - 1; };
+const swingBox = (o, room) => { const [ax, ay] = onPlan(o.at, 0, o.wall, room), [bx, by] = onPlan(o.at + o.len, o.out ? -o.len : o.len, o.wall, room); return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), y0: Math.min(ay, by), y1: Math.max(ay, by) }; };
+const doorsClash = (o, q, room) => { const a = swingBox(o, room), b = swingBox(q, room); for (let x = Math.max(a.x0, b.x0) + 1; x < Math.min(a.x1, b.x1); x += 2) for (let y = Math.max(a.y0, b.y0) + 1; y < Math.min(a.y1, b.y1); y += 2) if (swept(o, x, y, room) && swept(q, x, y, room)) return true; return false; };
+const doorName = o => `the ${WALLS[o.wall].toLowerCase()} door`, both = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l.at(-1);
+
+/** Everything worth saying about a layout: overlaps, doors that hit things, ways through under 60 cm, and parts you can't walk to.
+    The walking part is slower, so it waits until a drag has finished. */
+const issues = (list, room, opens, walk = true) => {
+  const out = [], solid = list.filter(p => !KIT[p.t].flat), on = (p, q) => ONTOP[p.t]?.includes(q.t) && over(box(p), box(q)), base = solid.filter(p => !solid.some(q => on(p, q)));
+  solid.forEach((p, i) => solid.slice(i + 1).forEach(q => { const a = box(p), b = box(q); if (over(a, b, .49) && !on(p, q) && !on(q, p)) out.push({ k: 'over', cm: -1, x0: Math.max(a.x0, b.x0), x1: Math.min(a.x1, b.x1), y0: Math.max(a.y0, b.y0), y1: Math.min(a.y1, b.y1), say: `${the(p, list)} and ${the(q, list)} are in the same place.` }); }));
+  const doors = opens.filter(o => o.t === 'door');
+  doors.forEach(o => solid.forEach(p => { if (doorHit(o, p, room) && !solid.some(q => on(p, q) && doorHit(o, q, room))) out.push({ k: 'door', cm: 0, o, p, say: o.out ? `${the(p, list)} is in front of the door.` : `the door hits ${the(p, list)}.` }); }));
+  doors.forEach((o, i) => doors.slice(i + 1).forEach(q => { if (doorsClash(o, q, room)) out.push({ k: 'doors', cm: 0, round: [swingBox(o, room), swingBox(q, room)], say: o.wall === q.wall ? `two doors on the ${WALLS[o.wall].toLowerCase()} wall are in the same place.` : `${doorName(o)} and ${doorName(q)} swing into each other.` }); }));
+  if (walk) shutOff(solid, room, opens, on).forEach(({ o, by, shut }) => {
+    if (shut && out.some(i => i.k === 'door' && i.o === o)) return;                 // already said that something is in this door's way
+    const door = !o ? '' : doors.length > 1 ? doorName(o) : 'the door', say = shut ? `you can’t get in through ${door}.` : by.length && by.length < 4 ? `you can’t get past ${both(by.map(p => the(p, list)))}.` : o ? `you can’t walk from ${door} to the rest of the room.` : 'you can’t walk from one part of the room to the other.';
+    if (!out.some(i => i.say === say)) out.push({ k: 'block', cm: -1, round: by.length < 4 ? by.map(box) : [], say });
+  });
+  list.filter(p => tooBig(p, room)).forEach(p => { const b = box(p), across = b.w > room.w; out.push({ k: 'fit', cm: -2, p, say: `${the(p, list)} is ${Math.round(across ? b.w : b.d)} cm ${across ? 'across' : 'from top to bottom here'}, and the room is ${across ? room.w : room.d}.${b.d <= room.w && b.w <= room.d ? ' It would fit turned a quarter.' : ''}` }); });
+  const W = room.w, D = room.d, walls = [{ x0: -50, x1: 0, y0: 0, y1: D, wall: 'w' }, { x0: W, x1: W + 50, y0: 0, y1: D, wall: 'e' }, { x0: 0, x1: W, y0: -50, y1: 0, wall: 'n' }, { x0: 0, x1: W, y0: D, y1: D + 50, wall: 's' }], all = [...base.map(p => ({ ...box(p), p })), ...walls];
+  const label = q => q.p ? the(q.p, list) : `the ${WALLS[q.wall].toLowerCase()} wall`;
+  const openAt = (wall, a0, a1) => opens.some(o => o.wall === wall && o.at < a1 && o.at + o.len > a0);
+  const scan = (x0, x1, y0, y1, ends, max) => all.forEach(a => all.forEach(b => {
+    if (a === b || !a.p && !b.p) return; const g = b[x0] - a[x1]; if (g < CLOSED || g >= TIGHT) return;
+    const lo = Math.max(a[y0], b[y0]), hi = Math.min(a[y1], b[y1]); if (hi - lo < 8) return;
+    // Pieces standing in the gap close off their part of it. The rest may still be a way through.
+    let free = [[lo, hi, lo < 45 && !openAt(ends[0], a[x1], b[x0]), hi > max - 45 && !openAt(ends[1], a[x1], b[x0])]];
+    all.filter(c => c !== a && c !== b && c.p && over(c, { [x0]: a[x1], [x1]: b[x0], [y0]: lo, [y1]: hi }, 3)).forEach(c => { free = free.flatMap(([l, h, shutL, shutH]) => c[y1] <= l || c[y0] >= h ? [[l, h, shutL, shutH]] : [[l, c[y0], shutL, true], [c[y1], h, true, shutH]]).filter(([l, h]) => h - l >= 8); });
+    // A short slot with a closed end is not somewhere you walk.
+    const [best] = free.filter(([l, h, shutL, shutH]) => h - l >= 100 || !shutL && !shutH).sort((u, v) => v[1] - v[0] - u[1] + u[0]); if (!best) return;
+    const gap = { [x0]: a[x1], [x1]: b[x0], [y0]: best[0], [y1]: best[1] };
+    const [m, n] = a.p ? [a, b] : [b, a]; if (!n.p && out.some(i => i.k === 'door' && i.p === m.p)) return; out.push({ k: 'gap', cm: Math.round(g), ...gap, across: x0 === 'x0', say: `${Math.round(g)} cm between ${label(m)} and ${label(n)}.` });
+  }));
+  scan('x0', 'x1', 'y0', 'y1', ['n', 's'], D); scan('y0', 'y1', 'x0', 'x1', ['w', 'e'], W);
+  return out.sort((a, b) => a.cm - b.cm);
+};
+const snap = (p, room, reach = 9) => { clampIn(p, room); const b = box(p); if (b.w > room.w); else if (b.x0 < reach) p.x -= b.x0; else if (room.w - b.x1 < reach) p.x += room.w - b.x1; if (b.d > room.d); else if (b.y0 < reach) p.y -= b.y0; else if (room.d - b.y1 < reach) p.y += room.d - b.y1; p.x = Math.round(p.x * 2) / 2; p.y = Math.round(p.y * 2) / 2; return p; };
+/** A TV standing on something travels with it. */
+const riders = (p, list) => list.filter(q => q !== p && q.t === 'tv' && ONTOP.tv.includes(p.t) && over(box(p), box(q)));
+/** What a TV is standing on, if anything. */
+const standOf = (p, list) => p.t !== 'tv' ? null : list.find(q => q !== p && ONTOP.tv.includes(q.t) && over(box(p), box(q))) || null;
+const carry = (p, on, x, y, room) => on.forEach(q => { q.x += p.x - x; q.y += p.y - y; clampIn(q, room); });
+const AGAINST = ['sofa', 'console', 'bookcase', 'bed', 'wardrobe', 'desk', 'speaker', 'lamp', 'plant', 'cat'];
+/** A free place with its back to a wall, near the middle of that wall and clear of the doors. */
+const placeByWall = (p, list, room, opens) => {
+  let best = null; const taken = list.filter(o => !KIT[o.t].flat).map(box);
+  [['n', 0], ['w', 270], ['e', 90], ['s', 180]].forEach(([wall, r], i) => { const L = wallLen(room, wall); if (p.w > L || p.d > wallLen(room, wall === 'n' || wall === 's' ? 'w' : 'n')) return; for (let a = p.w / 2; a <= L - p.w / 2; a += 10) { const [x, y] = onPlan(a, p.d / 2, wall, room), q = { ...p, x, y, r }, far = Math.abs(a - L / 2) + i * 60; if ((!best || far < best.far) && !taken.some(o => over(box(q), o, 0)) && !opens.some(o => o.t === 'door' && doorHit(o, q, room))) best = { far, x, y, r }; } });
+  if (best) { p.x = best.x; p.y = best.y; p.r = best.r; } return !!best;
+};
+/** The free place nearest the middle of the room. */
+const place = (p, list, room) => { if (!KIT[p.t].flat) { let best = null; for (let x = 0; x <= room.w; x += 15) for (let y = 0; y <= room.d; y += 15) { const q = clampIn({ ...p, x, y }, room), b = box(q), far = Math.hypot(q.x - room.w / 2, q.y - room.d / 2); if ((!best || far < best.far) && !list.some(o => !KIT[o.t].flat && over(b, box(o), 0))) best = { far, x: q.x, y: q.y }; } if (best) { p.x = best.x; p.y = best.y; } } return clampIn(p, room); };
+
+/* ---- The plan. ---- */
+const zoomOut = (room, list) => Math.max(1, ...list.map(box).flatMap(b => [b.w / room.w, b.d / room.d]));   // more than 1 when something sticks out through a wall
+const scaleOf = (room, list = []) => { const wide = Math.min(560, innerWidth) - 36; return Math.max((room.w + 64) / wide, (room.d + 64) / (innerHeight * .56)) * zoomOut(room, list); };   // cm to one screen pixel
+const at = p => `translate(${n1(p.x)} ${n1(p.y)})`;
+const pieceSvg = (p, s, k, look) => {
+  const kit = KIT[p.t], b = box(p), sel = s.sel === p.id && !look, hw = Math.max(b.w, 46 * k), hd = Math.max(b.d, 46 * k), list = s.lay[s.cur], say = nameOf(p, list), fs = 13 * k, txt = p.t === 'box' && p.name ? p.name.slice(0, Math.max(2, Math.floor(b.w / fs / .6))) : '';
+  return `<g transform="${at(p)}" ${look ? '' : `data-p="${p.id}" id="p-${p.id}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(say)}, ${tooBig(p, s.room) ? 'too big for the room' : `${Math.round(b.x0)} cm from the left wall, ${Math.round(b.y0)} from the top`}. Arrow keys move it, R turns it, Delete removes it."`}>${look ? '' : rc(-hw / 2, -hd / 2, hw, hd, 0, 'transparent')}${kit.flat ? '' : kit.round ? `<ellipse cx="4" cy="5" rx="${n1(b.w / 2)}" ry="${n1(b.d / 2)}" fill="#23123d" opacity=".2"/>` : rc(-b.w / 2 + 4, -b.d / 2 + 5, b.w, b.d, 6, '#23123d', 'opacity=".2"')}<g transform="rotate(${p.r})">${kit.draw(p.w, p.d)}</g>${txt ? `<text text-anchor="middle" y="${n1(fs * .35)}" font-size="${n1(fs)}" font-weight="800" fill="#23123d" stroke="#d8bd92" stroke-width="${n1(fs * .3)}" paint-order="stroke">${esc(txt)}</text>` : ''}<rect class="ring" x="${n1(-b.w / 2 - 4 * k)}" y="${n1(-b.d / 2 - 4 * k)}" width="${n1(b.w + 8 * k)}" height="${n1(b.d + 8 * k)}" rx="${n1(5 * k)}" fill="none" stroke="${sel ? '#23123d' : 'none'}" stroke-width="${n1(3 * k)}" stroke-dasharray="${n1(7 * k)} ${n1(5 * k)}"/></g>`;
+};
+const marksSvg = (found, room, k) => found.slice(0, 8).map(i => {
+  const red = `stroke="#a3241b" stroke-width="${n1(3 * k)}"`;
+  if (i.k === 'over') return rc(i.x0, i.y0, i.x1 - i.x0, i.y1 - i.y0, 2, '#a3241b', `fill-opacity=".45" ${red}`);
+  if (i.k === 'fit') { const b = box(i.p), out = b.w > room.w ? [[b.x0, b.y0, -b.x0, b.d], [room.w, b.y0, b.x1 - room.w, b.d]] : []; if (b.d > room.d) out.push([b.x0, b.y0, b.w, -b.y0], [b.x0, room.d, b.w, b.y1 - room.d]); return out.map(r => rc(...r, 2, '#a3241b', `fill-opacity=".45" ${red}`)).join(''); }
+  if (i.k === 'door' || i.round) return (i.round || [box(i.p)]).map(b => rc(b.x0 - 3, b.y0 - 3, b.x1 - b.x0 + 6, b.y1 - b.y0 + 6, 6, 'none', `${red} stroke-dasharray="${n1(4 * k)} ${n1(4 * k)}"`)).join('');
+  const x = (i.x0 + i.x1) / 2, y = (i.y0 + i.y1) / 2, e = 5 * k, fs = 13 * k, w = fs * 2, off = i.across ? -fs * 1.25 : 0, ox = i.across ? 0 : w * .5 + fs * .6;
+  const line = i.across ? `M${n1(i.x0)} ${n1(y)}H${n1(i.x1)}M${n1(i.x0)} ${n1(y - e)}v${n1(2 * e)}M${n1(i.x1)} ${n1(y - e)}v${n1(2 * e)}` : `M${n1(x)} ${n1(i.y0)}V${n1(i.y1)}M${n1(x - e)} ${n1(i.y0)}h${n1(2 * e)}M${n1(x - e)} ${n1(i.y1)}h${n1(2 * e)}`;
+  return pa(line, 'none', `stroke="#fff8e1" stroke-width="${n1(7 * k)}" stroke-linecap="round"`) + pa(line, 'none', `${red} stroke-linecap="round"`) + rc(x + ox - w / 2, y + off - fs * .75, w, fs * 1.5, fs * .4, '#a3241b') + `<text x="${n1(x + ox)}" y="${n1(y + off + fs * .36)}" text-anchor="middle" font-size="${n1(fs)}" font-weight="800" fill="#fff8e1">${i.cm}</text>`;
+}).join('');
+const openSvg = (o, room, on, k) => {
+  const P = (a, b) => onPlan(a, b, o.wall, room).map(n1), q = (a0, a1, b0, b1, f, e = '') => { const [x0, y0] = P(a0, b0), [x1, y1] = P(a1, b1); return rc(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), 0, f, e); };
+  const end = o.at + o.len, lit = on ? q(o.at - 4, end + 4, -WALLT - 3, 3, 'none', `stroke="#a3241b" stroke-width="${n1(4 * k)}"`) : '';
+  if (o.t === 'window') return ['', q(o.at, end, -WALLT, 0, '#d9f0ff', O) + q(o.at + 2, end - 2, -WALLT / 2 - 1.5, -WALLT / 2 + 1.5, '#5b9cc4') + lit];
+  const h = o.hinge ? end : o.at, f = o.hinge ? o.at : end, dir = o.out ? -1 : 1, base = o.out ? -WALLT : 0, [hx, hy] = P(h, base), [tx, ty] = P(h, base + dir * o.len), [fx, fy] = P(f, base), sweep = (tx - hx) * (fy - hy) - (ty - hy) * (fx - hx) > 0 ? 1 : 0;
+  const swing = pa(`M${hx} ${hy}L${tx} ${ty}A${o.len} ${o.len} 0 0 ${sweep} ${fx} ${fy}z`, '#fff8e1', 'fill-opacity=".5"') + pa(`M${tx} ${ty}A${o.len} ${o.len} 0 0 ${sweep} ${fx} ${fy}`, 'none', 'stroke="#23123d" stroke-width="2.5" stroke-dasharray="7 6"') + pa(`M${hx} ${hy}L${tx} ${ty}`, 'none', 'stroke="#23123d" stroke-width="7"') + pa(`M${hx} ${hy}L${tx} ${ty}`, 'none', 'stroke="#f08a4b" stroke-width="3.5"'), gap = q(o.at, end, -WALLT, 0, '#f3d9b8') + lit;
+  return o.out ? ['', gap + q(o.at, end, -WALLT, -WALLT + 5, '#f08a4b', O)] : [swing, gap];   // an outward door is drawn shut: its swing is off the plan
+};
+const metres = cm => (cm / 100).toFixed(2).replace(/0$/, '') + ' m';
+const planSvg = (s, look = false) => {
+  const { room } = s, list = s.lay[s.cur] || [], z = zoomOut(room, list), k = scaleOf(room, list), fs = 14 * k, m = WALLT * z + fs * 1.5, T = WALLT, opens = s.open.map(o => openSvg(o, room, look && s.osel === o.id, k)), frame = (x, y, w, h) => `M${n1(x)} ${n1(y)}h${n1(w)}v${n1(h)}h${n1(-w)}z`, inside = frame(0, 0, room.w, room.d), area = p => KIT[p.t].flat ? 1e9 : p.t === 'tv' ? 0 : p.w * p.d;
+  // Zooming out keeps the plan the same shape on the page, so nothing below it jumps.
+  const vx = -m - (z - 1) * room.w / 2, vy = -m - (z - 1) * room.d / 2, vw = room.w * z + m + (T + 3) * z, vh = room.d * z + m + (T + 3) * z;
+  const clear = side => z > 1 ? Math.max(T, (z - 1) * side / 2) + 8 * k : T;     // keeps the measurements off anything sticking out
+  const things = `<g ${look ? 'opacity=".45"' : ''}>${[...list].sort((a, b) => area(b) - area(a)).map(p => pieceSvg(p, s, k, look)).join('')}</g>`;
+  const walls = `<g class="off">${pa(frame(vx - 2000, vy - 2000, vw + 4000, vh + 4000) + inside, '#e6b89c', 'fill-rule="evenodd"')}${pa(frame(-T, -T, room.w + 2 * T, room.d + 2 * T) + inside, '#23123d', 'fill-rule="evenodd"')}${opens.map(o => o[1]).join('')}</g>`;
+  return `<svg id="plan" class="${look ? 'look' : ''}" viewBox="${n1(vx)} ${n1(vy)} ${n1(vw)} ${n1(vh)}" role="group" aria-label="Floor plan, ${metres(room.w)} across and ${metres(room.d)} deep" font-family="inherit">
+    <defs><pattern id="planks" width="120" height="40" patternUnits="userSpaceOnUse">${rc(0, 0, 120, 40, 0, '#f0cfa0')}${rc(0, 20, 120, 20, 0, '#ecc793')}<path d="M0 0h120M0 20h120M30 0v20M95 20v20" stroke="#d9ad74" stroke-width="1.500"/></pattern></defs>
+    ${rc(0, 0, room.w, room.d, 0, 'url(#planks)')}${opens.map(o => o[0]).join('')}
+    ${z > 1 ? walls + things : things + walls}
+    <g font-size="${n1(fs)}" font-weight="700" fill="#23123d" text-anchor="middle"><text x="${n1(room.w / 2)}" y="${n1(-clear(room.d) - fs * .45)}">${metres(room.w)}</text><text transform="translate(${n1(-clear(room.w) - fs * .45)} ${n1(room.d / 2)}) rotate(-90)">${metres(room.d)}</text></g>
+    <g id="marks" class="off">${marksSvg(issues(list, room, s.open, !look).filter(i => !look || i.k === 'fit'), room, k)}</g></svg>`;
+};
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const wontFit = s => { const l = s.lay[s.cur], big = l.filter(p => tooBig(p, s.room)); return !big.length ? '' : `${big.length === 1 ? cap(the(big[0], l)) + ' doesn’t' : big.length + ' things don’t'} fit${big.length === 1 ? '' : ' in the room'}`; };
+const notes = s => { const l = s.lay[s.cur], every = issues(l, s.room, s.open), big = every.filter(i => i.k === 'fit'), block = every.filter(i => i.k === 'block'), f = every.filter(i => i.k !== 'fit' && i.k !== 'block'); return !l.length ? '' : (big.length ? `<h2>${esc(wontFit(s))}</h2><ul class="notes">${big.map(i => `<li>${esc(cap(i.say))}</li>`).join('')}</ul>` : '') + (block.length ? `<h2>The way is blocked</h2><ul class="notes">${block.map(i => `<li>${esc(cap(i.say))}</li>`).join('')}</ul>` : '') + (big.length + block.length && !f.length ? '' : f.length ? `<h2>${f.length === 1 ? 'One tight spot' : `${f.length} tight spots`}</h2><ul class="notes">${f.slice(0, 8).map(i => `<li>${esc(cap(i.say))}</li>`).join('')}</ul>${f.length > 8 ? `<p class="small">And ${f.length - 8} more.</p>` : ''}${f.some(i => i.k === 'gap') ? '<p class="small">Under 60 cm is a squeeze to walk through. Between a sofa and its table, you may like it.</p>' : ''}` : `<h2>No tight spots</h2><p>${s.open.some(o => o.t === 'door') ? 'You can walk round the room, and the doors swing clear.' : 'You can walk round the room.'}</p>`); };
+const far = (p, room) => { const b = box(p); if (tooBig(p, room)) return `Too big for the room. It takes ${Math.round(b.w)} by ${Math.round(b.d)} cm, and the room is ${room.w} by ${room.d}.`; const r = v => Math.max(0, Math.round(v)); return `From the walls: ${r(b.x0)} cm left, ${r(room.w - b.x1)} right, ${r(b.y0)} top, ${r(room.d - b.y1)} bottom.`; };
+
+/* ---- One wall, seen from the front. x runs along it and y goes down to the floor at 0. ---- */
+const FRONT = {
+  seat: (w, h, c) => rc(-w / 2 + 6, -h, w - 12, h - 10, 12, c[1], O) + rc(-w / 2 + 14, -h * .55, w - 28, h * .28, 6, c[2], O) + rc(-w / 2 + 12, -h * .32, w - 24, h * .24, 3, c[0], O) + rc(-w / 2, -h * .7, 22, h * .64, 9, c[0], O) + rc(w / 2 - 22, -h * .7, 22, h * .64, 9, c[0], O),
+  table: (w, h, f = '#c98d5a') => rc(-w / 2, -h, w, 7, 2, f, O) + rc(-w / 2 + 6, -h + 7, 7, h - 7, 0, f, O) + rc(w / 2 - 13, -h + 7, 7, h - 7, 0, f, O),
+  sofa: (w, h) => FRONT.seat(w, h, ['#2f8f83', '#1f6b62', '#4db3a5']), armchair: (w, h) => FRONT.seat(w, h, ['#e0522f', '#b23a1d', '#ff8a66']), coffee: (w, h) => FRONT.table(w, h), dining: (w, h) => FRONT.table(w, h) + [-.25, .25].map(x => rc(x * w - 20, -h - 15, 40, h * .75, 5, '#e0522f', O)).join(''), desk: (w, h) => FRONT.table(w, h, '#dba873') + rc(-28, -h - 38, 56, 32, 2, '#160a29', O) + rc(-4, -h - 7, 8, 7, 0, '#160a29'),
+  console: (w, h) => rc(-w / 2, -h + 6, w, h - 12, 3, '#8c5a3c', O) + pa(`M0 ${-h + 8}v${h - 16}M${n1(-w / 4)} ${-h + 8}v${h - 16}M${n1(w / 4)} ${-h + 8}v${h - 16}`, 'none', O) + rc(-w / 2 + 8, -6, 6, 6, 0, '#23123d') + rc(w / 2 - 14, -6, 6, 6, 0, '#23123d'), tv: (w, h) => rc(-w / 2, -h, w, h - 5, 3, '#160a29', O) + pa(`M${n1(-w * .3)} ${n1(-h * .3)}l${n1(w * .22)} ${n1(-h * .55)}`, 'none', 'stroke="#3a2263" stroke-width="12"') + rc(-w * .18, -5, w * .36, 5, 1, '#23123d'),
+  bookcase: (w, h) => { const n = Math.max(1, Math.round(h / 36)), s = (h - 6) / n; return rc(-w / 2, -h, w, h, 2, '#8c5a3c', O) + Array.from({ length: n }, (_, i) => rc(-w / 2 + 5, -h + 5 + i * s, w - 10, s - 5, 0, '#4f2f1c') + spines(-w / 2 + 6, w / 2 - 6 - (i % 3) * w * .16, -h + 10 + i * s, s - 10)).join(''); },
+  speaker: (w, h) => rc(-w / 2, -h, w, h - 3, 3, '#23123d', O) + [.18, .42, .66].map((y, i) => ci(0, -h + h * y, Math.min(w * .36, i ? 10 : 6), '#8a7aa8', 'stroke="#5b4a80" stroke-width="3"')).join('') + rc(-w / 2 - 2, -4, w + 4, 4, 1, '#23123d'), rug: () => '', bed: (w, h) => rc(-w / 2, -h, w, h - 6, 8, '#7a4a2c', O) + rc(-w / 2 + 3, -h * .55, w - 6, h * .45, 8, '#3f6fb5', O) + rc(-w * .42, -h * .72, w * .36, h * .2, 7, '#fff', O) + rc(w * .06, -h * .72, w * .36, h * .2, 7, '#fff', O),
+  wardrobe: (w, h) => rc(-w / 2, -h, w, h, 3, '#8c5a3c', O) + pa(`M0 ${-h}v${h}`, 'none', O) + ci(-7, -h / 2, 3, '#ffd23f') + ci(7, -h / 2, 3, '#ffd23f'), chair: (w, h) => rc(-w * .36, -h, w * .72, h * .45, 9, '#5a3478', O) + rc(-w * .4, -h * .52, w * .8, 9, 4, '#7a57b8', O) + pa(`M0 ${n1(-h * .42)}V-10M${n1(-w * .4)} -3 0-12 ${n1(w * .4)} -3`, 'none', 'stroke="#23123d" stroke-width="5" stroke-linecap="round"'),
+  plant: (w, h) => [-38, -18, 0, 18, 38].map((a, i) => `<g transform="translate(0 ${n1(-h * .28)}) rotate(${a})">${pa(`M0 0Q${n1(w * .22)} ${n1(-h * .36)} 0 ${n1(-h * .7)}Q${n1(-w * .22)} ${n1(-h * .36)} 0 0z`, i % 2 ? '#58b27c' : '#2f7d4f', 'stroke="#1c4a30" stroke-width="2"')}</g>`).join('') + pa(`M${n1(-w * .3)} ${n1(-h * .3)}h${n1(w * .6)}L${n1(w * .22)} 0H${n1(-w * .22)}z`, '#c8643c', O), lamp: (w, h) => rc(-2, -h + 20, 4, h - 20, 0, '#23123d') + rc(-w * .35, -4, w * .7, 4, 2, '#23123d') + pa(`M${n1(-w * .3)} ${-h}h${n1(w * .6)}l${n1(w * .2)} 32h${n1(-w)}z`, '#ffd23f', O),
+  cat: (w, h) => rc(-w * .3, -h, 8, h, 0, '#e8cfa8', O) + rc(w * .14, -h * .62, 8, h * .62, 0, '#e8cfa8', O) + rc(-w / 2, -5, w, 5, 1, '#a77f58', O) + rc(-w * .06, -h * .64, w * .56, 6, 3, '#a77f58', O) + rc(-w / 2, -h, w * .62, 7, 3, '#a77f58', O) + pa(`M${n1(-w * .45)} ${-h}q2-20 13-20l1-8 6 5h5l6-5 0 14q-2 10-8 14z`, '#f08a4b', O), box: (w, h) => rc(-w / 2, -h, w, h, 3, '#d8bd92', O)
+};
+const LIGHT = { day: ['Daylight', '#ffffff', 0], lamp: ['Lamp light', '#ff9d2e', .2], grey: ['Dull day', '#3d4657', .26] };
+const wallSvg = s => {
+  const { room } = s, side = s.side, len = wallLen(room, side), flip = side === 's' || side === 'w', X = a => flip ? len - a : a, list = s.lay[s.cur], colour = s.colour;
+  const near = list.filter(p => !KIT[p.t].flat).map(p => ({ p, f: fromWall(box(p), side, room) })).filter(x => x.f.b0 < 110).sort((a, b) => a.f.b0 - b.f.b0);
+  const lift = p => p.t !== 'tv' ? 0 : list.find(q => ONTOP.tv.includes(q.t) && over(box(p), box(q)))?.h ?? 70;
+  return `<svg id="wall" viewBox="-14 -14 ${len + 28} ${TALL + 56}" role="img" aria-label="${WALLS[side]} wall in ${esc(colourName(colour))}, with ${near.map(x => esc(nameOf(x.p, list))).join(', ') || 'nothing'} in front">${rc(-14, -14, len + 28, TALL + 14, 0, colour)}${rc(-14, -14, len + 28, 14, 0, '#fff8e1')}${pa(`M-14 0h14v${TALL}l-14 14zM${len + 14} 0h-14v${TALL}l14 14z`, '#23123d', 'opacity=".13"')}
+    ${s.open.filter(o => o.wall === side).map(o => { const x = flip ? len - o.at - o.len : o.at; return o.t === 'window' ? rc(x, 55, o.len, 110, 2, '#cfeaff', 'stroke="#fff8e1" stroke-width="8"') + pa(`M${x + o.len / 2} 55v110`, 'none', 'stroke="#fff8e1" stroke-width="6"') + rc(x - 9, 166, o.len + 18, 8, 1, '#fff8e1') : rc(x, TALL - 205, o.len, 205, 0, '#f0dcc0', 'stroke="#fff8e1" stroke-width="8"') + rc(x + 14, TALL - 188, o.len - 28, 74, 2, 'none', 'stroke="#c9a77f" stroke-width="4"') + rc(x + 14, TALL - 98, o.len - 28, 74, 2, 'none', 'stroke="#c9a77f" stroke-width="4"') + ci(x + (o.hinge !== flip ? 12 : o.len - 12), TALL - 104, 5, '#23123d'); }).join('')}
+    ${rc(0, TALL - 9, len, 9, 0, '#fff8e1')}${s.open.filter(o => o.wall === side && o.t === 'door').map(o => rc((flip ? len - o.at - o.len : o.at) + 4, TALL - 10, o.len - 8, 10, 0, '#f0dcc0')).join('')}${pa(`M-14 ${TALL + 14}l14-14h${len}l14 14v28h${-len - 28}z`, '#dba873')}
+    ${near.map(({ p, f }) => `<g transform="translate(${n1(X((f.a0 + f.a1) / 2))} ${n1(TALL + 4 + Math.min(24, f.b0 * .22) - lift(p))})">${FRONT[p.t](f.a1 - f.a0, p.h)}</g>`).join('')}${LIGHT[s.light][2] ? rc(-14, -14, len + 28, TALL + 56, 0, LIGHT[s.light][1], `opacity="${LIGHT[s.light][2]}" style="mix-blend-mode:multiply"`) : ''}</svg>`;
+};
+/** Says which pieces in this wall's picture are longer than the wall. */
+const wallFit = s => { const { room } = s, len = wallLen(room, s.side), l = s.lay[s.cur], long = l.filter(p => { const f = fromWall(box(p), s.side, room); return !KIT[p.t].flat && f.b0 < 110 && f.a1 - f.a0 > len; }); return long.length ? `<p class="small" id="wallfit" style="margin-top:10px"><b>${esc(cap(both(long.map(p => the(p, l)))))} ${long.length === 1 ? 'doesn’t' : 'don’t'} fit along here.</b> This wall is ${len} cm.</p>` : ''; };
+const colourName = c => COLOURS.find(x => x[1] === c)?.[0] || 'your own colour';
+
+/* ---- Ten things. ---- */
+const TO = {
+  home: ['A home', 'Put it where it lives', '<path fill="#8c5a3c" d="M8 14h72v50H8z"/><path fill="#4f2f1c" d="M13 19h62v17H13zM13 41h62v18H13z"/><path fill="#ffd23f" d="M20 24h8v12h-8zM30 21h6v15h-6z"/><path fill="#58b27c" d="M52 59V47h14v12z"/><path fill="#e0522f" d="M46 24h20v12H46z"/>'],
+  box: ['A box', 'Decide another day', '<path fill="#c98d5a" d="M12 28h64v38H12z"/><path fill="#a66e4b" d="M54 28h22v38H54z"/><path fill="#dba873" d="M12 28 2 14h34l8 14zM76 28l10-14H52l-8 14z"/><path fill="#fff8e1" d="M26 42h18v10H26z"/>'],
+  away: ['Away', 'Bin it, or give it on', '<path fill="#5a3478" d="M22 26q22-12 44 0l10 40q-32 10-64 0z"/><path fill="#3a2263" d="M56 22q6 0 10 4l10 40q-8 3-18 4 6-26-2-48z"/><path d="M34 22q10-18 20 0" fill="none" stroke="#23123d" stroke-width="5"/>'],
+  leave: ['Leave it', 'It’s fine where it is', '<path fill="#dba873" d="M6 54h76v10H6z"/><path fill="#fff8e1" stroke="#23123d" stroke-width="3" d="M28 30h26v18q0 6-6 6H34q-6 0-6-6z"/><path d="M54 36q12-1 10 7t-10 5" fill="none" stroke="#23123d" stroke-width="4"/>']
+};
+const TEN = 10 * 60e3, leftMin = s => Math.max(0, TEN - (Date.now() - s.ten.start)), tenSays = s => { const l = leftMin(s); return l > 60e3 ? `${Math.ceil(l / 60e3)} minutes left` : l > 0 ? 'Last minute' : 'That’s ten minutes. Stop here if you like.'; };
+
+/* ---- State. ---- */
+const item = (id, t, x, y, r = 0, more = {}) => ({ id, t, x, y, r, w: KIT[t].w, d: KIT[t].d, h: KIT[t].h, name: '', ...more });
+const sample = () => ({
+  room: { w: 380, d: 500 }, open: [{ id: 'o1', t: 'window', wall: 'n', at: 110, len: 160, hinge: false, out: false }, { id: 'o2', t: 'door', wall: 's', at: 270, len: 80, hinge: true, out: false }], cur: 'a',
+  lay: {
+    a: [item('i1', 'rug', 150, 250), item('i2', 'sofa', 140, 365, 180), item('i3', 'coffee', 140, 250), item('i4', 'console', 150, 20), item('i5', 'tv', 150, 20), item('i6', 'speaker', 50, 16), item('i7', 'speaker', 250, 16), item('i8', 'armchair', 340, 290, 90), item('i9', 'bookcase', 365, 150, 90), item('i10', 'lamp', 20, 330), item('i11', 'plant', 30, 465), item('i12', 'cat', 320, 455)],
+    b: [item('i1', 'rug', 180, 250, 90), item('i2', 'sofa', 335, 250, 90), item('i3', 'coffee', 200, 250, 90), item('i4', 'console', 20, 250, 270), item('i5', 'tv', 20, 250, 270), item('i6', 'speaker', 16, 150, 270), item('i7', 'speaker', 16, 350, 270), item('i8', 'armchair', 170, 455, 180), item('i9', 'bookcase', 50, 15), item('i10', 'lamp', 360, 375), item('i11', 'plant', 30, 465), item('i12', 'cat', 190, 26)], c: null
+  }, sample: true, next: 20
+});
+const copyOf = x => JSON.parse(JSON.stringify(x));
+let undo = [], lastNudge = '';                     // steps back, for this visit only
+const mark = (s, tag = '') => { if (tag && tag === lastNudge) return; lastNudge = tag; undo.push(JSON.stringify([s.room, s.open, s.lay, s.cur, s.sample, s.next])); if (undo.length > 40) undo.shift(); };
+let heard = { id: '', say: '' };                   // how the last typed size was understood, shown until something else is picked
+const HOW = 'Measure wall to wall. A rough number is fine to start.', sizeSays = s => esc(heard.id === 'room' ? heard.say : HOW) + (wontFit(s) ? ` <b>${esc(wontFit(s))}.</b>` : ''), readSays = s => esc(heard.id === s.sel ? heard.say : 'Type 190, or 1.9 for metres.');
+const openSays = o => esc(heard.id === o.id ? heard.say : 'Type 90, or 0.9 for metres.');
+const UNIT = { mm: .1, cm: 1, m: 100, ft: 30.48, in: 2.54 };
+/** A typed length in cm. With no unit, a number small enough to be metres is read as metres. */
+const length = (t, metresUpTo) => { const x = t.trim().toLowerCase().match(/^(\d+(?:[.,]\d*)?|[.,]\d+)\s*([a-z]*)/); if (!x) return null; const v = parseFloat(x[1].replace(',', '.')), u = Object.hasOwn(UNIT, x[2]) ? x[2] : /^met/.test(x[2]) ? 'm' : v <= metresUpTo ? 'm' : 'cm'; return v > 0 ? { cm: v * UNIT[u], said: `${v} ${u}` } : null; };
+/** Holds a length to what the app can draw, and says so if that changed it. */
+const hold = (len, lo, hi, show = c => `${c} cm`) => { const c = Math.round(Math.min(hi, Math.max(lo, len.cm))); return [c, len.cm > hi + .5 ? `${len.said} is more than this can draw, so it’s ${show(c)}.` : len.cm < lo - .5 ? `${len.said} is less than this can draw, so it’s ${show(c)}.` : show(c).replace('.0 ', ' ') === len.said ? `Read as ${show(c)}.` : `Read as ${len.said}, so ${show(c)}.`]; };
+const picked = s => s.lay[s.cur].find(p => p.id === s.sel);
+const num = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
+/** Keeps a door or window on its wall. Returns a sentence if the wall was too short for it. */
+const fitOpen = (o, room) => { const L = wallLen(room, o.wall), was = o.len; o.len = Math.min(o.len, L); o.at = Math.min(Math.max(0, o.at), L - o.len); return was > L ? `The ${WALLS[o.wall].toLowerCase()} ${o.t} was ${was} cm. That wall is ${L}, so it’s now ${L}.` : ''; };
+const tidy = s => { for (const k in s.lay) s.lay[k]?.forEach(p => clampIn(p, s.room)); return s.open.map(o => fitOpen(o, s.room)).filter(Boolean).join(' '); };
+const moves = s => {
+  const from = s.lay.a, to = s.lay[s.cur], step = (v, neg, pos) => Math.abs(v) >= 3 ? `${Math.abs(v) >= 100 ? metres(Math.abs(v)) : Math.round(Math.abs(v)) + ' cm'} towards the ${v < 0 ? neg : pos} wall` : '', turn = { 90: 'a quarter turn clockwise', 180: 'turn it right round', 270: 'a quarter turn anticlockwise' };
+  const rank = p => SMALL.includes(p.t) ? 0 : p.t === 'rug' ? 1 : 1 + p.w * p.d;
+  return [...to.map(p => { const o = from.find(q => q.id === p.id); if (!o) return [p, 'new here']; const parts = [step(p.x - o.x, 'left', 'right'), step(p.y - o.y, 'top', 'bottom')].filter(Boolean).join(', '), t = turn[(p.r - o.r + 360) % 360]; return parts || t ? [p, [parts, t].filter(Boolean).join(', then ')] : null; }).filter(Boolean).sort((a, b) => rank(a[0]) - rank(b[0])).map(([p, t]) => [nameOf(p, to), t]), ...from.filter(o => !to.some(p => p.id === o.id)).map(o => [nameOf(o, from), 'goes somewhere else'])];
+};
+const ARROW = { left: 'M19 12H5m6-6-6 6 6 6', up: 'M12 19V5m-6 6 6-6 6 6', down: 'M12 5v14m-6-6 6 6 6-6', right: 'M5 12h14m-6-6 6 6-6 6' }, STEP = { left: [-1, 0], up: [0, -1], down: [0, 1], right: [1, 0] };
+const mini = t => { const k = KIT[t], m = Math.max(k.w, k.d * 1.35, 60) * 1.2, h = m * .62; return `<svg viewBox="${n1(-m / 2)} ${n1(-h / 2)} ${n1(m)} ${n1(h)}" aria-hidden="true">${k.draw(k.w, k.d)}</svg>`; };
+const field = (k, label, v, extra = '') => `<div><label for="f-${k}">${label}</label><input id="f-${k}" data-set="${k}" inputmode="decimal" autocomplete="off" maxlength="8" value="${v}" ${extra}></div>`;
+
+let api;
+api = Lab.app({
+  id: 'room', title: 'Move the room',
+  about: 'A bet that a picture to scale saves your back. It helped if you ruled out an idea here, or moved the sofa once instead of three times.',
+  fresh: () => ({ v: 'start', step: 0, sel: '', osel: '', ...sample(), side: 'n', colour: COLOURS[8][1], light: 'day', ten: null, thing: '' }),
+  leave() { undo = []; lastNudge = ''; heard = { id: '', say: '' }; Lab.awake(false); },
+  fix(s) {
+    const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', r = obj(s.room), lay = obj(s.lay), used = new Set();
+    s.room = { w: num(r.w, 150, 1200, 380), d: num(r.d, 150, 1200, 500) };
+    s.open = (Array.isArray(s.open) ? s.open : []).map(obj).filter(o => ['door', 'window'].includes(o.t) && Object.hasOwn(WALLS, o.wall)).slice(0, 10).map((o, i) => ({ id: 'o' + (i + 1), t: o.t, wall: o.wall, at: num(o.at, 0, 1200, 0), len: num(o.len, 40, 500, 80), hinge: o.hinge === true, out: o.out === true }));
+    const clean = l => { const ids = new Set(); return l.map(obj).filter(p => typeof p.t === 'string' && Object.hasOwn(KIT, p.t) && /^i\d{1,6}$/.test(p.id) && !ids.has(p.id) && ids.add(p.id) && used.add(p.id)).slice(0, MAX).map(p => ({ id: p.id, t: p.t, x: num(p.x, 0, 1200, 100), y: num(p.y, 0, 1200, 100), r: [0, 90, 180, 270].includes(p.r) ? p.r : 0, w: num(p.w, 10, 600, KIT[p.t].w), d: num(p.d, 5, 600, KIT[p.t].d), h: num(p.h, 1, 250, KIT[p.t].h), name: str(p.name, 24) })); };
+    if (!Array.isArray(lay.a)) Object.assign(s, sample()); else s.lay = { a: clean(lay.a), b: Array.isArray(lay.b) ? clean(lay.b) : null, c: Array.isArray(lay.c) ? clean(lay.c) : null };
+    s.next = Math.max(20, ...[...used].map(i => +i.slice(1) + 1)); s.sample = s.sample === true; if (!['a', 'b', 'c'].includes(s.cur) || !s.lay[s.cur]) s.cur = 'a'; tidy(s);
+    s.sel = str(s.sel, 9); s.osel = str(s.osel, 9); s.side = typeof s.side === 'string' && Object.hasOwn(WALLS, s.side) ? s.side : 'n'; s.colour = /^#[0-9a-f]{6}$/i.test(s.colour) ? s.colour : COLOURS[8][1]; s.light = typeof s.light === 'string' && Object.hasOwn(LIGHT, s.light) ? s.light : 'day'; s.thing = str(s.thing, 60);
+    const t = obj(s.ten); s.ten = Number.isFinite(t.start) && t.start <= Date.now() && Array.isArray(t.got) ? { start: t.start, got: t.got.map(obj).filter(g => typeof g.to === 'string' && Object.hasOwn(TO, g.to)).slice(0, 10).map(g => ({ n: str(g.n, 60), to: g.to })) } : null;
+    if (!['start', 'add', 'size', 'wall', 'ten', 'things', 'thingsDone', 'lift'].includes(s.v) || ['things', 'thingsDone'].includes(s.v) && !s.ten) s.v = 'start';
+    s.step = s.v === 'things' ? s.ten.got.length : 0; if (s.v === 'things') { if (s.step >= 10) s.v = 'thingsDone'; else Lab.awake(true); }
+  },
+  views: {
+    start: s => { const p = picked(s), l = s.lay[s.cur]; return `<div class="head"><h1>${s.sample ? 'Drag the sofa' : 'Your room'}</h1>${s.sample ? '<span class="tag">Made-up example</span>' : ''}</div>
+      <div class="tabs" role="group" aria-label="Layouts">${[['a', 'A, now'], ['b', 'B, idea'], ['c', 'C, idea']].map(([k, n]) => `<button data-a="flip" data-i="${k}" aria-pressed="${s.cur === k}">${n}</button>`).join('')}</div>
+      ${planSvg(s)}
+      ${p ? `<section class="panel" aria-label="${esc(nameOf(p, l))}"><h2>${esc(nameOf(p, l))}</h2><p id="far">${far(p, s.room)}</p>${standOf(p, l) ? `<p class="small">Dragging moves it with ${esc(the(standOf(p, l), l))}. The arrows move it on its own.</p>` : ''}
+        <div class="pad">${Object.entries(ARROW).map(([k, d]) => `<button data-a="nudge" data-i="${k}" aria-label="Nudge ${k} 5 cm"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></button>`).join('')}<button class="go" data-a="turn">Turn</button><button data-a="twin">Copy</button><button data-a="bin">Delete</button><button data-a="unpick">Done</button></div>
+        <div class="three">${field('w', 'Width, cm', p.w)}${field('d', 'Depth, cm', p.d)}${field('h', 'Height, cm', p.h)}</div><p id="read" role="status">${readSays(s)}</p>${p.t === 'box' ? `<label for="f-name">What is it?</label><input id="f-name" data-set="name" maxlength="24" autocomplete="off" value="${esc(p.name)}">` : ''}</section>`
+      : `<p style="margin:10px 0">${l.length ? s.sample ? 'Drag anything, or tap it to turn it and change its size. Tap B to see another way round.' : 'Drag anything, or tap it for more.' : 'An empty room. Add the biggest thing first.'}</p>`}
+      <div class="tools"><button data-a="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button data-a="add" class="${l.length ? '' : 'go'}">Add</button><button data-a="size">Room size</button></div>
+      <div id="notes">${notes(s)}</div>
+      ${s.sample ? '<div class="stack"><button class="go" data-a="own">Draw my own room</button></div>' : ''}
+      <div class="stack"><button data-a="lift">What to lift</button><button data-a="wall">Try a wall colour</button><button data-a="ten">Clear ten loose things</button></div>
+      ${s.cur !== 'a' ? '<button class="plain" data-a="recopy">Start this one again as a copy of A</button>' : ''}
+      ${l.length ? `<h2>Everything in the room</h2><div class="chips">${l.map(q => `<button data-a="pick" data-i="${q.id}" aria-pressed="${s.sel === q.id}">${esc(nameOf(q, l))}</button>`).join('')}</div>` : ''}`; },
+    add: s => `<h1>What’s in the room?</h1><p>These are common sizes, width by depth. Measure yours and change the numbers after.</p><button data-a="plan">Back to the plan</button><div class="kit">${Object.entries(KIT).map(([t, k]) => `<button data-a="put" data-i="${t}">${mini(t)}${k.n}<small>${k.w} × ${k.d} cm</small></button>`).join('')}</div>`,
+    size: s => { const o = s.open.find(x => x.id === s.osel); return `<h1>The room itself</h1><p id="read" role="status">${sizeSays(s)}</p><div class="two" style="margin-top:0">${field('rw', 'Across, metres', s.room.w / 100)}${field('rd', 'Down, metres', s.room.d / 100)}</div>
+      ${planSvg(s, true)}<h2>Doors and windows</h2><div class="chips">${s.open.map((x, i) => `<button data-a="openPick" data-i="${x.id}" aria-pressed="${x.id === s.osel}">${cap(x.t)} ${s.open.filter((y, j) => y.t === x.t && j <= i).length}, ${WALLS[x.wall].toLowerCase()} wall</button>`).join('')}</div>
+      ${o ? `<section class="open" aria-label="This ${o.t}"><b>Which wall?</b><div class="chips">${Object.entries(WALLS).map(([k, n]) => `<button data-a="openWall" data-i="${k}" aria-pressed="${o.wall === k}">${n}</button>`).join('')}</div>
+        <label for="f-at">Where along the wall</label><input type="range" id="f-at" data-set="at" min="0" max="${Math.max(0, wallLen(s.room, o.wall) - o.len)}" step="5" value="${o.at}">${field('len', 'How wide, cm', o.len)}<p id="openread" class="small" role="status" style="margin:8px 0 0;min-height:45px">${openSays(o)}</p>
+        ${o.t === 'door' ? `<div class="chips"><button data-a="hinge">Hinge on the other side</button><button data-a="out" aria-pressed="${o.out}">Opens outwards</button></div>` : ''}<button class="plain" data-a="openBin">Remove this ${o.t}</button></section>` : ''}
+      <div class="two"><button data-a="openAdd" data-i="door" ${s.open.length > 9 ? 'disabled' : ''}>Add a door</button><button data-a="openAdd" data-i="window" ${s.open.length > 9 ? 'disabled' : ''}>Add a window</button></div>
+      <div class="stack"><button class="go" data-a="${s.lay.a.length ? 'plan' : 'add'}">${s.lay.a.length ? 'Back to the plan' : 'Now the furniture'}</button>${s.lay.a.length ? '' : '<button data-a="plan">See the empty room</button>'}</div>`; },
+    wall: s => `<h1>${esc(cap(colourName(s.colour)))}</h1>${wallSvg(s)}${wallFit(s)}<div class="strip" role="group" aria-label="Wall colours">${COLOURS.map(([n, c]) => `<button data-a="paint" data-i="${c}" aria-label="${n}" aria-pressed="${s.colour === c}" style="background:${c}"></button>`).join('')}</div>
+      <p><b>Screens and light both change a colour.</b> Paint a real patch, a big one, and look at it morning and night before you buy.</p>
+      <h2>Which wall?</h2><div class="chips">${Object.entries(WALLS).map(([k, n]) => `<button data-a="side" data-i="${k}" aria-pressed="${s.side === k}">${n}</button>`).join('')}</div>
+      <h2>Roughly, in what light?</h2><div class="chips">${Object.entries(LIGHT).map(([k, [n]]) => `<button data-a="light" data-i="${k}" aria-pressed="${s.light === k}">${n}</button>`).join('')}</div>
+      <label for="f-colour">Or pick any colour</label><input type="color" id="f-colour" data-set="colour" value="${s.colour}"><div class="stack"><button class="go" data-a="plan">Back to the plan</button></div>`,
+    lift: s => { const m = s.cur === 'a' ? [] : moves(s); return s.cur === 'a' ? `<h1>Nothing to lift yet</h1><p>A is the room as it is now. Open B, move things about there, and come back for a list of what goes where.</p><div class="stack"><button class="go" data-a="flip" data-i="b">Open B</button><button data-a="plan">Back</button></div>`
+      : m.length ? `<h1>What to lift</h1><p>From A, the room as it is now, to ${s.cur.toUpperCase()}. Small things first, then the rug while the floor is clear, then the heavy ones.</p><ul class="lift">${m.map(([n, t]) => `<li><b>${esc(n)}</b>${esc(cap(t))}</li>`).join('')}</ul><p>Get a second person for anything heavy. Then close this and go and do it.</p><div class="stack"><button data-a="copyLift">Copy the list</button></div><div class="stack"><button class="go" data-a="plan">Back to the plan</button></div>`
+      : `<h1>Nothing has moved</h1><p>${s.cur.toUpperCase()} is the same as A. Move something and look again.</p><button class="go" data-a="plan">Back to the plan</button>`; },
+    ten: () => `<h1>Ten loose things, ten minutes</h1><p>Stand in the room. Pick up anything that has no place, and decide once. Ten, then stop.</p><button class="go" data-a="tenGo" style="width:100%">Pick up the first one</button><div class="stack"><button data-a="plan">Back to the plan</button></div>`,
+    things: s => `<div class="dots" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${i < s.ten.got.length ? 'on' : ''}"></i>`).join('')}</div><h1>Thing ${s.ten.got.length + 1} of 10</h1><p id="left">${tenSays(s)}</p><label for="thing">What is it? You can leave this empty</label><input id="thing" data-f="thing" maxlength="60" autocomplete="off" value="${esc(s.thing)}">
+      <div class="where">${Object.entries(TO).map(([k, [n, d, art]]) => `<button data-a="to" data-i="${k}"><svg viewBox="0 0 88 72" aria-hidden="true">${art}</svg>${n}<small>${d}</small></button>`).join('')}</div><button class="plain" data-a="tenStop">Stop here</button>${s.ten.got.length ? '<button class="plain" data-a="tenBack" style="float:right">Undo the last one</button>' : ''}`,
+    thingsDone: s => { const g = s.ten.got, by = k => g.filter(x => x.to === k), say = { home: 'Has a home', box: 'In the box', away: 'Away', leave: 'Left alone' }; return `<h1>${g.length >= 10 ? 'That’s ten. Stop there.' : g.length ? `${cap(['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][g.length])} done. That’ll do.` : 'Another day, then.'}</h1>
+      ${Object.keys(TO).filter(k => by(k).length).map(k => `<section class="panel"><h2>${say[k]}: ${by(k).length}</h2>${by(k).some(x => x.n) ? `<p style="margin:4px 0 0">${by(k).filter(x => x.n).map(x => esc(x.n)).join(', ')}</p>` : ''}</section>`).join('')}
+      ${by('away').length ? '<p>Carry the away things to the front door now, while you’re up.</p>' : ''}${by('box').length ? '<p>Write today’s date on the box. If you never open it, that’s your answer.</p>' : ''}<button class="go" data-a="tenEnd" style="width:100%">Done</button>`; }
+  },
+  actions: {
+    plan(s) { s.v = 'start'; }, add(s) { s.v = 'add'; }, size(s) { heard = { id: '', say: '' }; s.osel = ''; s.v = 'size'; }, wall(s) { s.v = 'wall'; }, lift(s) { s.v = 'lift'; }, ten(s) { s.v = 'ten'; },
+    own(s) { mark(s); Object.assign(s, { room: { w: 380, d: 450 }, open: [{ id: 'o1', t: 'door', wall: 's', at: 20, len: 80, hinge: false, out: false }], lay: { a: [], b: null, c: null }, cur: 'a', sample: false, sel: '', osel: '', v: 'size' }); },
+    flip(s, k) { lastNudge = ''; if (!s.lay[k]) s.lay[k] = copyOf(s.lay.a); s.cur = k; if (!picked(s)) s.sel = ''; s.v = 'start'; }, recopy(s) { mark(s); s.lay[s.cur] = copyOf(s.lay.a); s.sel = ''; },
+    undo(s) { const u = undo.pop(); lastNudge = ''; heard = { id: '', say: '' }; if (u) [s.room, s.open, s.lay, s.cur, s.sample, s.next] = JSON.parse(u); if (!picked(s)) s.sel = ''; },
+    pick(s, id) { s.sel = s.sel === id ? '' : id; if (s.sel) setTimeout(() => document.getElementById('plan')?.scrollIntoView({ block: 'nearest' })); }, unpick(s) { s.sel = ''; },
+    nudge(s, k) { const p = picked(s); if (p) shove(s, p, STEP[k], 5); }, turn(s) { const p = picked(s); if (p) turn(s, p); }, bin(s) { const p = picked(s); if (p) bin(s, p); },
+    twin(s) { const p = picked(s); if (!p || s.lay[s.cur].length >= MAX) return; mark(s); const q = place({ ...p, id: 'i' + s.next++ }, s.lay[s.cur], s.room); s.lay[s.cur].push(q); s.sel = q.id; },
+    put(s, t) { const l = s.lay[s.cur]; if (l.length < MAX) { mark(s); const p = item('i' + s.next++, t, s.room.w / 2, s.room.d / 2); if (!AGAINST.includes(t) || !placeByWall(p, l, s.room, s.open)) place(p, l, s.room); l.push(p); s.sel = p.id; } s.v = 'start'; },
+    openPick(s, id) { s.osel = s.osel === id ? '' : id; }, openWall(s, k) { const o = s.open.find(x => x.id === s.osel); mark(s); o.wall = k; heard = { id: o.id, say: fitOpen(o, s.room) || `Now on the ${WALLS[k].toLowerCase()} wall, still ${o.len} cm wide.` }; }, hinge(s) { const o = s.open.find(x => x.id === s.osel); mark(s); o.hinge = !o.hinge; }, out(s) { const o = s.open.find(x => x.id === s.osel); mark(s); o.out = !o.out; },
+    openAdd(s, t) { mark(s); let i = 1; while (s.open.some(o => o.id === 'o' + i)) i++; const o = { id: 'o' + i, t, wall: t === 'door' ? 'w' : 'n', at: 60, len: t === 'door' ? 80 : 120, hinge: false, out: false }; fitOpen(o, s.room); s.open.push(o); s.osel = o.id; }, openBin(s) { mark(s); s.open = s.open.filter(o => o.id !== s.osel); s.osel = ''; },
+    paint(s, c) { s.colour = c; }, side(s, k) { s.side = k; }, light(s, k) { s.light = k; },
+    copyLift(s, i, b) { Lab.copy(b, moves(s).map(([n, t]) => `${n}: ${t}`).join('\n')); return false; },
+    tenGo(s) { s.ten = { start: Date.now(), got: [] }; s.thing = ''; s.step = 0; s.v = 'things'; Lab.awake(true); }, to(s, k) { s.ten.got.push({ n: s.thing.trim(), to: k }); s.thing = ''; s.step = s.ten.got.length; if (s.step >= 10) { s.v = 'thingsDone'; Lab.awake(false); } }, tenBack(s) { s.thing = s.ten.got.pop().n; s.step = s.ten.got.length; },
+    tenStop(s) { s.v = 'thingsDone'; Lab.awake(false); }, tenEnd(s) { s.ten = null; s.step = 0; s.v = 'start'; }
+  }
+});
+function shove(s, p, [dx, dy], by) { mark(s, 'nudge' + p.id); const on = riders(p, s.lay[s.cur]), { x, y } = p; p.x += dx * by; p.y += dy * by; clampIn(p, s.room); carry(p, on, x, y, s.room); }
+function turn(s, p) { mark(s); const on = riders(p, s.lay[s.cur]).map(q => [q, q.x - p.x, q.y - p.y]), b = box(p), touch = [b.x0 < 1, s.room.w - b.x1 < 1, b.y0 < 1, s.room.d - b.y1 < 1]; p.r = (p.r + 90) % 360; const c = box(p); if (touch[0]) p.x = c.w / 2; else if (touch[1]) p.x = s.room.w - c.w / 2; if (touch[2]) p.y = c.d / 2; else if (touch[3]) p.y = s.room.d - c.d / 2; clampIn(p, s.room); on.forEach(([q, dx, dy]) => { q.r = (q.r + 90) % 360; q.x = p.x - dy; q.y = p.y + dx; clampIn(q, s.room); }); }
+function bin(s, p) { mark(s); s.lay[s.cur] = s.lay[s.cur].filter(q => q !== p); s.sel = ''; }
+
+/* ---- Dragging. Works on the plan in place; the page is only redrawn when the finger lifts. ---- */
+const root = document.getElementById('app'); let drag = null, floor = null;
+root.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });   // the page scrolls from bare floor, never from a piece being dragged
+const toRoom = (svg, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+root.addEventListener('pointerdown', e => {
+  if (!e.target.closest?.('#plan:not(.look)') || drag || e.button) return; floor = null; const s = api.state, hit = e.target.closest('[data-p]')?.id;
+  if (!hit) { floor = { pid: e.pointerId, x: e.clientX, y: e.clientY }; return; }   // a tap or the start of a scroll: known when it lifts
+  if (document.activeElement?.matches('[data-set]')) document.activeElement.blur();   // saves a half-typed number, which can redraw the plan
+  const svg = document.getElementById('plan'), list = s.lay[s.cur], tapped = list.find(q => 'p-' + q.id === hit); if (!tapped) return;
+  const p = standOf(tapped, list) || tapped, g = document.getElementById('p-' + p.id), m = toRoom(svg, e);
+  drag = { pid: e.pointerId, svg, g, p, tapped, ox: p.x - m.x, oy: p.y - m.y, x: p.x, y: p.y, on: riders(p, s.lay[s.cur]).map(q => [q, q.x - p.x, q.y - p.y, document.getElementById('p-' + q.id)]), cx: e.clientX, cy: e.clientY, moved: false, frame: 0 }; svg.setPointerCapture(e.pointerId);
+});
+root.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return; const { p, svg, g } = drag, s = api.state; if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 4) return;
+  if (!drag.moved) { drag.moved = true; mark(s); svg.querySelectorAll('.ring').forEach(r => r.setAttribute('stroke', 'none')); document.querySelector(`#p-${drag.tapped.id} .ring`).setAttribute('stroke', '#23123d'); }
+  const m = toRoom(svg, e); p.x = m.x + drag.ox; p.y = m.y + drag.oy; snap(p, s.room); g.setAttribute('transform', at(p)); drag.on.forEach(([q, dx, dy, el]) => { q.x = p.x + dx; q.y = p.y + dy; clampIn(q, s.room); el.setAttribute('transform', at(q)); });
+  drag.frame ||= requestAnimationFrame(() => { if (!drag) return; drag.frame = 0; document.getElementById('marks').innerHTML = marksSvg(issues(s.lay[s.cur], s.room, s.open, false), s.room, scaleOf(s.room, s.lay[s.cur])); const f = document.getElementById('far'); if (f && s.sel === drag.tapped.id) f.textContent = far(drag.tapped, s.room); });
+});
+const drop = keep => { const d = drag, s = api.state; drag = null; cancelAnimationFrame(d.frame); if (!keep && d.moved) { d.p.x = d.x; d.p.y = d.y; d.on.forEach(([q, dx, dy]) => { q.x = d.x + dx; q.y = d.y + dy; }); undo.pop(); } if (keep) s.sel = d.tapped.id; api.draw(); };
+const tapFloor = () => { const s = api.state; if (!s.sel) return; if (document.activeElement?.matches('[data-set]')) document.activeElement.blur(); s.sel = ''; api.draw(); };
+root.addEventListener('pointerup', e => { if (drag?.pid === e.pointerId) drop(true); else if (floor?.pid === e.pointerId) { const still = Math.hypot(e.clientX - floor.x, e.clientY - floor.y) < 8; floor = null; if (still) tapFloor(); } }); root.addEventListener('pointercancel', e => { if (floor?.pid === e.pointerId) floor = null; if (drag?.pid === e.pointerId) drop(false); });
+root.addEventListener('keydown', e => {
+  const g = e.target.closest?.('[data-p]'); if (!g || drag || e.metaKey || e.ctrlKey) return; const s = api.state, p = s.lay[s.cur].find(q => q.id === g.dataset.p), k = e.key.replace('Arrow', '').toLowerCase(); if (!p) return;
+  if (Object.hasOwn(STEP, k)) shove(s, p, STEP[k], e.shiftKey ? 25 : e.altKey ? 1 : 5); else if (k === 'r') turn(s, p); else if (k === 'delete' || k === 'backspace') { e.preventDefault(); bin(s, p); api.draw(); document.querySelector('#plan [data-p]')?.focus({ preventScroll: true }); return; } else if (k !== 'enter' && k !== ' ') return;
+  e.preventDefault(); s.sel = p.id; api.draw();
+});
+// Number boxes update the picture in place. A full redraw here would swallow the tap that ended the typing.
+const repaint = s => { const v = document.getElementById('plan'); if (v && !drag) v.outerHTML = planSvg(s, v.matches('.look')); const n = document.getElementById('notes'); if (n) n.innerHTML = notes(s); const f = document.getElementById('far'), p = picked(s); if (f && p) f.textContent = far(p, s.room); const r = document.getElementById('read'); if (r) r.innerHTML = s.v === 'size' ? sizeSays(s) : readSays(s); const q = document.getElementById('openread'), o = s.open.find(x => x.id === s.osel); if (q && o) q.innerHTML = openSays(o); const w = document.getElementById('wall'); if (w) w.outerHTML = wallSvg(s); api.save(); };
+const setField = e => {
+  const f = e.target, k = f.dataset?.set, s = api.state; if (!k || e.type === 'input' && k !== 'at' && k !== 'colour') return; const v = parseFloat(f.value), p = picked(s), o = s.open.find(x => x.id === s.osel);
+  if (k === 'colour') { s.colour = f.value; document.querySelector('h1').textContent = cap(colourName(s.colour)); document.querySelectorAll('.strip button').forEach(b => b.setAttribute('aria-pressed', b.dataset.i === s.colour)); return repaint(s); }
+  if (k === 'at') { mark(s, 'at' + s.osel); o.at = v; return repaint(s); }
+  if (k === 'name') { mark(s); p.name = f.value.trim().slice(0, 24); return repaint(s); }
+  const room = k === 'rw' ? 'w' : k === 'rd' ? 'd' : '';
+  // Depths of 5 cm and up are real (a flat TV), so only smaller ones are metres. A rug's height is never metres.
+  const len = length(f.value, room ? 15 : k === 'len' ? 5 : k === 'w' ? 6 : k === 'd' ? 4.99 : KIT[p.t].flat ? 0 : 2.5);
+  if (len) { mark(s); if (room) { let say; [s.room[room], say] = hold(len, 150, 1200, metres); const cut = tidy(s); heard = { id: 'room', say: cut ? `${say} ${cut}` : say }; } else if (k === 'len') { let say; [o.len, say] = hold(len, 40, 500); heard = { id: o.id, say: fitOpen(o, s.room) || say }; const r = document.getElementById('f-at'); r.max = Math.max(0, wallLen(s.room, o.wall) - o.len); r.value = o.at; } else { let say; [p[k], say] = hold(len, k === 'h' ? 1 : k === 'd' ? 5 : 10, k === 'h' ? 250 : 600); heard = { id: p.id, say }; clampIn(p, s.room); } }
+  f.value = room ? s.room[room] / 100 : k === 'len' ? o.len : p[k]; repaint(s); const u = document.querySelector('[data-a=undo]'); if (u) u.disabled = !undo.length;
+};
+root.addEventListener('change', setField); root.addEventListener('input', setField);
+setInterval(() => { const l = document.getElementById('left'), s = api.state; if (l && s.ten) { const t = tenSays(s); if (l.textContent !== t) l.textContent = t; } }, 1000);
+let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide && !drag) { wide = innerWidth; repaint(api.state); } });
+window.Room = { issues, box, item, snap, KIT, length };       // the working parts, for the tests
+}
+</script></body></html>

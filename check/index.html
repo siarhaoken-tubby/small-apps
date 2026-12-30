@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#a8dadc">
+<title>Quick check</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#a8dadc;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.18)}
+.tag{display:inline-block;background:#23123d;color:#fff8e1;font-weight:700;font-size:14px;padding:3px 12px;border-radius:99px;margin-bottom:6px}
+.read{max-height:216px;overflow-y:auto}.names{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.names li{background:#fff8e1;padding:5px 12px;border-radius:4px;border-bottom:4px solid #d8ccaa;font-size:15px;font-weight:700}
+.key{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,62px);gap:6px;font-size:14px;font-weight:700;text-align:center;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}
+.who{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,62px);gap:6px;margin-bottom:6px}
+.who button{min-height:50px;padding:4px 8px;border-radius:8px;border-color:transparent;background:#d5eeef;transform:none}
+.who .nm{background:#fff8e1;border-radius:4px;border:0;border-bottom:5px solid #d8ccaa;text-align:left;padding:4px 10px;font-size:16px;line-height:1.15;color:#23123d}
+.who .nm[aria-pressed=true]{background:#bfe3e5;text-decoration:line-through;border-bottom-color:#8cc6ca}.who .nm[aria-pressed=true]~button{visibility:hidden}
+.who svg{width:42px;height:24px;display:block;margin:auto;fill:none;stroke:#23123d;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.who [data-g][aria-pressed=true]{border-color:#23123d}.who [data-g=fine][aria-pressed=true]{background:#58c2a9}.who [data-g=wobbly][aria-pressed=true]{background:#ffd23f}.who [data-g=lost][aria-pressed=true]{background:#ff8a66}
+.tents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin:14px 0}@media(max-width:340px){.tents{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:600px){.tents{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tents button{min-height:66px;padding:6px 6px 8px;border:0;border-radius:5px;background:#fff8e1;color:#23123d;border-bottom:7px solid #d8ccaa;font-size:16px;line-height:1.15;position:relative}
+.tents button[aria-pressed=true]{background:#1f6b62;color:#fff8e1;border-bottom-color:#134a43}.tents button[aria-pressed=true]::after{content:"";position:absolute;right:9px;top:7px;width:7px;height:13px;border:solid #fff8e1;border-width:0 4px 4px 0;transform:rotate(42deg)}
+.hands{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 4px}.hands button{padding:4px 0 6px;font-size:15px;min-height:76px}.hands svg{display:block;width:40px;height:46px;margin:0 auto}
+.sur{display:grid;gap:10px;margin:12px 0}.sur li{background:#fff8e1;color:#23123d;border-radius:6px;padding:14px 16px;border-bottom:7px solid #ff8a66}.sur li.up{border-bottom-color:#58c2a9}.sur b{font-size:22px;line-height:1.1;display:block}
+.marks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:15px;font-weight:700}
+.grp{background:#fff8e1;color:#23123d;border-radius:22px;padding:16px 18px;margin:12px 0;border:3px solid #23123d}.grp h3{margin:0 0 4px;font-size:19px;line-height:1.2}.grp p{margin:0 0 8px;font-size:15px}.grp .names{margin:6px 0 0}.grp .names li{background:#d5eeef;border-bottom-color:#8cc6ca}
+.quote{font-size:20px;font-weight:700;line-height:1.3}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab, MAX = 45;
+const SAMPLE = ['Amara', 'Ben T', 'Caleb', 'Dina', 'Elio', 'Farah', 'Gus', 'Hana', 'Idris', 'Juno', 'Kit', 'Lena'];
+const SHAPES = { fine: '<path d="M4 12h34"/>', wobbly: '<path d="M3 12q6-13 12 0t12 0 12 0"/>', lost: '<path d="M3 14C5 1 17 1 16 12S5 23 9 11 27 0 26 12s-11 11-7 0S38 1 39 13"/>' }, GUESSES = Object.keys(SHAPES);
+const make = list => list.map((name, i) => ({ id: 'p' + i, name }));
+const clean = () => ({ guess: {}, away: {}, got: [{}, {}, {}], ans: [0, 0, 0], n: 3, q0: '', q1: '', q2: '', mix: false, msg: '', nobody: false });
+/** True once anything about this lesson has been tapped. */
+const begun = s => [s.guess, s.away, ...s.got].some(o => Object.keys(o).length) || s.ans.some(Boolean);
+
+/** Names from a pasted list, numbering removed, repeats told apart. One per line, so "Tan, Amy" is one name,
+    unless the person asks to split at commas. Nothing in the text can settle that, so it is never guessed. */
+const rawNames = (t, commas) => { return t.split(commas ? /[\n,;\t]+/ : /[\n;\t]+/).map(x => x.replace(/^\s*(\d+[.)]?|[-*•])\s+/, '').replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '').slice(0, 40).trim()).filter(Boolean); };
+const parse = (t, commas = false) => { const seen = {}; return rawNames(t, commas).slice(0, MAX).map(x => { const k = x.toLowerCase(); seen[k] = (seen[k] || 0) + 1; return seen[k] > 1 ? `${x} (${seen[k]})` : x; }); };
+/** 'worse', 'better' or '' against the guess. No guess, no surprise. */
+const surprise = (guess, right, n) => {
+  const half = Math.ceil(n / 2), missed = n - right;
+  if (guess === 'fine' && missed >= half || guess === 'wobbly' && n > 1 && missed === n) return 'worse';
+  if (guess === 'lost' && right >= half || guess === 'wobbly' && n > 1 && right === n) return 'better';
+  return '';
+};
+const here = s => s.names.filter(p => !s.away[p.id]);
+const right = (s, p) => Array.from({ length: s.n }, (_, i) => !!s.got[i][p.id]);
+const split = (list, size = 5) => { const k = Math.ceil(list.length / size); return Array.from({ length: k }, (_, i) => list.filter((_, j) => j % k === i)); };
+const ask = (s, i) => s['q' + i].trim();
+const title = (s, i) => s.n === 1 ? 'The question' : `Question ${i + 1}`;
+/** Groups by what to go over next. Everyone present is in exactly one. */
+const groups = s => {
+  const all = here(s).map(p => ({ p, r: right(s, p) })), out = [], ready = all.filter(x => x.r.every(Boolean)).map(x => x.p), none = s.n > 1 ? all.filter(x => !x.r.some(Boolean)).map(x => x.p) : [];
+  const helpers = s.mix ? [...ready] : [];
+  const add = (name, tip, list, help) => split(list).forEach((g, i, a) => { const h = help && helpers.shift(); out.push({ name: name + (a.length > 1 ? `, group ${i + 1}` : ''), tip, list: h ? [...g, h] : g, help: h || null }); });
+  add('With you first', `Start from the beginning, using ${ask(s, 0) ? `“${ask(s, 0)}”` : 'the first question'}.`, none, false);
+  for (let i = 0; i < s.n; i++) add(s.n === 1 ? 'Go over it again' : `Go over question ${i + 1}`, ask(s, i) ? `“${ask(s, i)}”` : 'Work one through together, out loud.', all.filter(x => !none.includes(x.p) && x.r.indexOf(false) === i).map(x => x.p), true);
+  const rest = s.mix ? helpers : ready; add('Ready for the next thing', 'One harder example, or write a question for someone else.', rest, false);
+  return out;
+};
+const allGot = s => here(s).length > 0 && here(s).every(p => right(s, p).every(Boolean));
+const asText = s => ['For the next ten minutes', ...groups(s).map(g => `\n${g.name}: ${g.list.map(p => p.name).join(g.list.some(p => p.name.includes(',')) ? '; ' : ', ')}\n${g.tip}${g.help ? `\n${g.help.name} can explain first.` : ''}`)].join('\n');
+const HANDS = n => `<svg viewBox="0 0 40 46" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="6">${[[13, 6], [20, 3], [27, 5], [34, 11]].slice(0, n).map(([x, y]) => `<path d="M${x} ${y}V30"/>`).join('')}<path d="M10 28h27v8q0 7-8 7H18q-8 0-8-7z" fill="currentColor" stroke="none"/><path d="M12 34h12" stroke="var(--bg)" stroke-width="2.5"/></svg>`;
+/** The pasted list as it will be used, shown while there is still time to change it. */
+const asRead = s => { const l = parse(s.list, s.commas), n = rawNames(s.list, s.commas).length; return !n ? '' : `<h2 role="status">Read as ${n} ${n === 1 ? 'name' : 'names'}</h2>${n > MAX ? `<p>Only the first ${MAX} will be used.</p>` : ''}${s.list.includes(',') ? `<button data-a="commas" style="width:100%">${s.commas ? 'One name per line instead' : 'Split at commas instead'}</button>` : ''}<div class="read" tabindex="0" role="group" aria-label="Names as read">${names(l.map(name => ({ name })))}</div>`; };
+const names = l => `<ul class="names">${l.map(p => `<li>${esc(p.name)}</li>`).join('')}</ul>`;
+const count = s => { const k = here(s).filter(p => s.got[s.step]?.[p.id]).length; return k ? `${k} ${k === 1 ? 'has' : 'have'} it so far.` : 'Nobody tapped yet.'; };
+
+Lab.app({
+  id: 'check', title: 'Quick check',
+  about: 'A bet that guessing first makes the wrong guesses easy to see. It helped if one name surprised you and you changed who you sat with.',
+  fresh: () => ({ v: 'start', step: 0, sample: true, names: make(SAMPLE), list: '', commas: false, how: 'fingers', ...clean() }),
+  fix(s) {
+    const obj = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    let n = Array.isArray(s.names) ? s.names.map(p => p?.name).filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, 46)).slice(0, MAX) : []; if (!n.length) { n = SAMPLE; s.sample = true; } s.names = make(n); s.sample = s.sample === true;
+    const ids = s.names.map(p => p.id), g = obj(s.guess), a = obj(s.away); s.guess = Object.fromEntries(ids.filter(i => GUESSES.includes(g[i])).map(i => [i, g[i]])); s.away = Object.fromEntries(ids.filter(i => a[i] === true).map(i => [i, true]));
+    s.got = [0, 1, 2].map(q => { const x = obj(s.got?.[q]); return Object.fromEntries(ids.filter(i => x[i] === true).map(i => [i, true])); }); s.ans = [0, 1, 2].map(i => [1, 2, 3, 4].includes(s.ans?.[i]) ? s.ans[i] : 0);
+    s.n = [1, 2, 3].includes(s.n) ? s.n : 3; for (const k of ['q0', 'q1', 'q2']) s[k] = typeof s[k] === 'string' ? s[k].slice(0, 160) : ''; s.list = typeof s.list === 'string' ? s.list.slice(0, 12000) : '';
+    s.how = s.how === 'own' ? 'own' : 'fingers'; s.mix = s.mix === true; s.commas = s.commas === true; s.msg = ''; s.nobody = false; s.step = [0, 1, 2].includes(s.step) && s.step < s.n ? s.step : 0;
+    if (!['start', 'list', 'guess', 'ask', 'mark', 'found', 'groups', 'done'].includes(s.v)) s.v = 'start';
+  },
+  views: {
+    start: s => { const on = begun(s); return `<img class="art" src="art.svg" alt=""><h1>Who’s lost? Guess before you ask</h1>
+      <p>Guess for each student, ask one to three questions, then see where you were wrong. About five minutes.</p>
+      <button class="go" data-a="guess" style="width:100%">${on ? 'Carry on' : s.sample ? 'Try it with this class' : 'Start guessing'}</button>
+      ${on ? '<button class="plain" data-a="again">Clear this lesson’s guesses and answers</button>' : ''}${s.msg ? `<p role="status" style="margin-top:14px"><b>${esc(s.msg)}</b></p>` : ''}
+      ${s.sample ? '' : '<h2>Your class</h2>'}<div style="margin-top:18px">${s.sample ? '<span class="tag">Made-up example</span>' : ''}${names(s.names)}</div>
+      <button data-a="edit" style="width:100%;margin-top:8px">${s.sample ? 'Use my own class' : 'Change the list'}</button>`; },
+    list: s => `<h1>Your class</h1><p>First names or initials are enough. The list stays on this phone.</p><label for="list">One name on each line</label><textarea id="list" data-f="list" rows="9" maxlength="12000" autocomplete="off" spellcheck="false">${esc(s.list)}</textarea>
+      <p class="small" style="margin-top:8px">Up to ${MAX} names. “Tan, Amy” on one line is one name, unless you split at commas.</p><div id="read">${asRead(s)}</div><p role="status">${esc(s.msg)}</p><div class="stack"><button class="go" data-a="saveList">Use this list</button><button data-a="start">Back</button></div>`,
+    guess: s => `<h1>Before you ask, who’s with you?</h1><p>First thought only. Skip anyone you can’t call. Tap a name if they’re away.</p>
+      <div class="key" aria-hidden="true"><span></span>${GUESSES.map(g => `<span>${g}</span>`).join('')}</div>
+      ${s.names.map(p => `<div class="who" role="group" aria-label="${esc(p.name)}"><button class="nm" data-a="away" data-i="${p.id}" aria-pressed="${!!s.away[p.id]}" aria-label="${esc(p.name)}, away">${esc(p.name)}</button>${GUESSES.map(g => `<button data-a="mark" data-g="${g}" data-i="${p.id} ${g}" aria-pressed="${s.guess[p.id] === g}" aria-label="${g}"><svg viewBox="0 0 42 24">${SHAPES[g]}</svg></button>`).join('')}</div>`).join('')}
+      <p role="status">${esc(s.msg)}</p><div class="stack"><button class="go" data-a="toAsk">Now ask them</button><button data-a="rest">The rest are fine</button><button data-a="start">Back</button></div>`,
+    ask: s => `<h1>What will you ask?</h1><p>Short ones with a clear answer. Leave the boxes empty if you’ll just say them.</p>
+      <div class="chips" role="group" aria-label="How many questions">${[1, 2, 3].map(n => `<button data-a="many" data-i="${n}" aria-pressed="${s.n === n}">${n} question${n > 1 ? 's' : ''}</button>`).join('')}</div>
+      ${Array.from({ length: s.n }, (_, i) => `<label for="q${i}">${title(s, i)}</label><input id="q${i}" data-f="q${i}" maxlength="160" value="${esc(s['q' + i])}" autocomplete="off" ${i === 0 && s.sample ? 'placeholder="Which is bigger, 0.3 or 0.25?"' : ''}>`).join('')}
+      <h2>How will they answer?</h2><div class="stack"><button data-a="how" data-i="fingers" aria-pressed="${s.how === 'fingers'}">Fingers 1 to 4, held at the chest</button><button data-a="how" data-i="own" aria-pressed="${s.how === 'own'}">Paper, boards or out loud</button></div>
+      <p>${s.how === 'fingers' ? 'Give four choices. Everyone thinks, then shows at once, close to the chest so nobody copies.' : 'Get an answer from everyone before you look at any of them.'}</p><button class="go" data-a="toMark" style="width:100%">Ask the first one</button><div class="stack"><button data-a="guess">Back</button></div>`,
+    mark: s => { const i = s.step, q = ask(s, i); return `<h1>${q && q.length < 60 ? esc(q) : title(s, i)}</h1>${q.length >= 60 ? `<p class="quote">${esc(q)}</p>` : ''}
+      ${s.how === 'fingers' ? `<p style="margin-bottom:4px"><b>Which is right?</b> Only you see this.</p><div class="hands">${[1, 2, 3, 4].map(n => `<button data-a="ans" data-i="${n}" aria-pressed="${s.ans[i] === n}" aria-label="${n} finger${n > 1 ? 's' : ''}">${HANDS(n)}${n}</button>`).join('')}</div>` : ''}
+      <h2>Tap who got it</h2><p role="status" id="count">${count(s)}</p><div class="tents">${here(s).map(p => `<button data-a="got" data-i="${p.id}" aria-pressed="${!!s.got[i][p.id]}">${esc(p.name)}</button>`).join('')}</div>
+      <button class="plain" data-a="everyone">Tap everyone, then take a few off</button>${s.nobody ? `<section class="grp" role="group" aria-label="Nobody got it?"><h3 style="font-size:24px">Nobody got it?</h3><p role="status">No one is tapped for ${s.n === 1 ? 'this' : 'question ' + (i + 1)}.</p><div class="stack" style="margin-bottom:0"><button class="go" data-a="next">That’s right, nobody</button><button data-a="notYet">I haven’t tapped them yet</button></div></section>`
+        : `<div class="stack"><button class="go" data-a="next">${i < s.n - 1 ? `On to question ${i + 2}` : 'See what you found'}</button><button data-a="prev">Back</button></div>`}`; },
+    found: s => {
+      const rows = here(s).map(p => { const r = right(s, p), k = r.filter(Boolean).length; return { p, r, k, how: surprise(s.guess[p.id], k, s.n) }; }), worse = rows.filter(x => x.how === 'worse'), better = rows.filter(x => x.how === 'better'), guessed = rows.some(x => s.guess[x.p.id]);
+      const all = n => n === 2 ? 'both' : `all ${n}`, of = k => s.n === 1 ? 'it' : k === s.n ? all(s.n) : `${k} of ${s.n}`, marks = r => r.every(x => x === r[0]) ? '' : `<div class="marks">${r.map((ok, i) => `<span>Question ${i + 1}: ${ok ? 'got it' : 'missed'}</span>`).join('')}</div>`;
+      const hard = Array.from({ length: s.n }, (_, i) => i).filter(i => rows.filter(x => !x.r[i]).length > rows.length / 2);
+      const line = (x, up) => `<li class="${up ? 'up' : ''}"><b>${esc(x.p.name)}</b>You thought ${s.guess[x.p.id]}, ${up ? `and got ${of(x.k)}` : `but missed ${of(s.n - x.k)}`}.${marks(x.r)}</li>`;
+      return `<h1>${worse.length + better.length ? 'Here’s what you didn’t expect' : guessed ? 'No surprises today' : 'No guesses to compare'}</h1>
+        ${worse.length + better.length ? '' : `<p>${guessed ? 'Your guesses and their answers line up.' : 'Next time, guess first. The gap is the useful part.'}</p>`}
+        ${worse.length ? `<h2>Less sure than you thought</h2><ul class="sur">${worse.map(x => line(x)).join('')}</ul>` : ''}${better.length ? `<h2>Better than you thought</h2><ul class="sur">${better.map(x => line(x, 1)).join('')}</ul>` : ''}
+        ${hard.length ? `<h2>Worth doing with everyone</h2><p>More than half missed ${hard.length === s.n && s.n > 1 ? `${all(s.n)} questions` : hard.map(i => s.n === 1 ? 'the question' : `question ${i + 1}`).join(' and ')}. Teach that again to the whole class before you split up.</p>` : ''}
+        <p>One question can catch anyone out, so ask before you decide.</p><div class="stack"><button class="go" data-a="toGroups">Make groups for ten minutes</button><button data-a="backMark">Fix a tap</button></div>`; },
+    groups: s => { const g = groups(s); return `<h1>The next ten minutes</h1><p>Grouped by what to go over, not by who’s best.</p>${here(s).length > g.length && !allGot(s) ? `<button data-a="mix" aria-pressed="${s.mix}">Add someone who got it to each group</button>` : ''}
+      ${g.map(x => `<section class="grp"><h3>${esc(x.name)}</h3><p>${esc(x.tip)}</p>${names(x.list)}${x.help ? `<p style="margin:8px 0 0">${esc(x.help.name)} can explain first.</p>` : ''}</section>`).join('') || '<p>Everyone is marked away.</p>'}
+      <div class="stack"><button data-a="copy">Copy the groups</button></div><div class="stack"><button class="go" data-a="end">Done, off to teach</button><button data-a="backFound">Back</button></div>`; },
+    done: s => { const g = groups(s)[0]; return `${allGot(s) ? '<h1>Phone away. They’ve all got it.</h1><p>Give them something harder and see how far they get.</p>' : `<h1>Phone away. Go and sit with them.</h1>${g ? `<p>Start with these:</p>${names(g.list)}` : ''}<p>When the ten minutes are up, ask one more question and see who’s moved.</p>`}
+      <div class="stack"><button class="go" data-a="clear">Clear this lesson</button><button data-a="toGroups">Show the groups again</button></div><p class="small">Clearing keeps your class list and forgets the guesses and answers.</p>`; }
+  },
+  typed(s, f) { if (f === 'list') document.getElementById('read').innerHTML = asRead(s); },
+  actions: {
+    start(s) { s.v = 'start'; s.msg = ''; }, guess(s) { s.v = 'guess'; s.msg = ''; }, edit(s) { s.list = s.sample ? '' : s.names.map(p => p.name).join('\n'); s.commas = false; s.msg = ''; s.v = 'list'; },
+    commas(s) { s.commas = !s.commas; },
+    saveList(s) { const l = parse(s.list, s.commas); if (!l.length) { s.msg = 'Add at least one name.'; return; } const was = s.sample ? [] : s.names, to = make(l), next = clean(), left = rawNames(s.list, s.commas).length - l.length;   // anyone still on the list keeps their guess and answers
+      for (const p of to) { const o = was.find(q => q.name === p.name); if (!o) continue; if (s.guess[o.id]) next.guess[p.id] = s.guess[o.id]; if (s.away[o.id]) next.away[p.id] = true; s.got.forEach((g, i) => { if (g[o.id]) next.got[i][p.id] = true; }); }
+      if (!s.sample) for (const k of ['ans', 'n', 'q0', 'q1', 'q2', 'mix']) next[k] = s[k]; Object.assign(s, next, { names: to, sample: false, list: '', v: 'start', msg: left ? `This holds ${MAX} names, and ${to.at(-1).name} was the last one in. ${left} more ${left === 1 ? 'was' : 'were'} left out.` : '' }); },
+    // Taps on the long grids change just that tile, so quick tapping never waits for a redraw.
+    mark(s, i, b) { const [id, g] = i.split(' '), on = s.guess[id] !== g; if (on) s.guess[id] = g; else delete s.guess[id]; b.parentElement.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', on && x === b)); return false; },
+    away(s, id, b) { if (s.away[id]) delete s.away[id]; else s.away[id] = true; b.setAttribute('aria-pressed', !!s.away[id]); return false; },
+    got(s, id, b) { const g = s.got[s.step]; if (g[id]) delete g[id]; else g[id] = true; if (s.nobody) { s.nobody = false; return; } b.setAttribute('aria-pressed', !!g[id]); document.getElementById('count').textContent = count(s); return false; },
+    rest(s) { for (const p of here(s)) s.guess[p.id] ||= 'fine'; }, toAsk(s) { if (!here(s).length) { s.msg = 'Everyone is marked away.'; return; } s.msg = ''; s.v = 'ask'; },
+    many(s, n) { s.n = +n; }, how(s, h) { s.how = h; }, toMark(s) { s.step = 0; s.nobody = false; s.v = 'mark'; }, ans(s, n) { s.ans[s.step] = s.ans[s.step] === +n ? 0 : +n; },
+    everyone(s) { for (const p of here(s)) s.got[s.step][p.id] = true; s.nobody = false; },
+    next(s) { if (!s.nobody && !here(s).some(p => s.got[s.step][p.id])) { s.nobody = true; return; } s.nobody = false; if (s.step < s.n - 1) s.step++; else s.v = 'found'; }, notYet(s) { s.nobody = false; }, prev(s) { if (s.step) s.step--; else s.v = 'ask'; },
+    backMark(s) { s.step = 0; s.v = 'mark'; }, toGroups(s) { s.v = 'groups'; }, backFound(s) { s.v = 'found'; }, mix(s) { s.mix = !s.mix; }, copy(s, i, b) { Lab.copy(b, asText(s)); return false; },
+    end(s) { s.v = 'done'; }, again(s) { Object.assign(s, clean()); }, clear(s) { Object.assign(s, clean(), { v: 'start', step: 0 }); }
+  }
+});
+window.Check = { surprise, groups, parse };          // the working parts, for the tests
+}
+</script></body></html>
