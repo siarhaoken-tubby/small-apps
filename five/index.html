@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#b9a5f5">
+<title>Five questions</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#b9a5f5;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+.kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.kinds button{background:var(--card);border:0;border-radius:18px;padding:14px 14px 13px;text-align:left;line-height:1.2;display:flex;flex-direction:column;align-items:flex-start;box-shadow:0 5px 0 #8f77dc}
+.kinds svg{display:block;width:58px;height:44px;margin-bottom:9px}
+.tally{display:flex;align-items:center;gap:12px;margin:12px 0 4px;font-weight:700;font-size:15px}
+.tally svg{width:92px;height:50px;flex:none}
+.tally path{stroke:var(--ink);stroke-width:7;stroke-linecap:round;opacity:.17}.tally path.on{opacity:1}.tally path.on:last-child{stroke:#c02f10}
+.q h1{font-size:clamp(27px,7.6vw,36px);line-height:1.12;margin:8px 0 10px}
+.back{border-left:5px solid var(--ink);padding:2px 0 2px 13px;margin:8px 0 14px;font-size:16px}.back b{display:block;font-size:14px}
+.sheet{background:var(--card);border-radius:6px 6px 16px 6px;box-shadow:0 6px 0 #8f77dc;border-top:7px solid #f0532d;margin:14px 0 18px;color:var(--card-ink)}
+.sheet textarea{display:block;border:0;background:repeating-linear-gradient(transparent 0 33px,#d5c8f5 33px 35px) local;line-height:35px;min-height:252px;padding:0 16px;font-size:18px;border-radius:0 0 16px 6px}
+.sheet.short textarea{min-height:140px}
+.sheet .in{padding:16px 18px}
+.kept{font-size:clamp(23px,6.6vw,30px);line-height:1.25;font-weight:800;margin:0}
+.kept.long{font-size:20px}
+.sheet h2{margin:0 0 4px;font-size:16px}.sheet .in p{white-space:pre-wrap;margin:0 0 16px}.sheet .in p:last-child{margin:0}
+.line{background:var(--card);border-radius:14px;padding:14px 16px 6px;margin:12px 0}.line p{margin:0 0 4px;font-weight:700;font-size:18px;line-height:1.35}.line .small{font-weight:500;font-size:15px}
+.three{display:grid;gap:10px;margin:18px 0}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+/* q is the question and h the nudge under it. from + lead quote an earlier answer above the question; need leans on
+   one without quoting it. alt is the wording to use when that answer was skipped, or was only "I don't know". */
+const KINDS = {
+  choice: { n: 'A decision', qs: [
+    { q: 'What are you choosing between?', h: 'Put it the way you’d say it out loud. Two options or ten.' },
+    { q: 'When did you last catch yourself thinking about it?', need: 0, alt: 'When did you last catch yourself putting off a decision?', h: 'Where were you? In the shower, on the bus, halfway through someone else’s sentence.' },
+    { q: 'Say it’s settled, and you told a friend this morning. What did you tell them you’d picked?', from: 0, lead: 'You’re choosing between', h: 'Write the first one that comes, even if you’d take it back.' },
+    { q: 'Whichever way it goes, what would you be sorry to give up?', h: 'Name the thing itself. A person, a place, an hour of the day.' },
+    { q: 'What could you find out in the next few days that would help?', h: 'A price, a visit, one question to one person. If the answer is nothing, you may already know.' }] },
+  good: { n: 'Something that went well', qs: [
+    { q: 'What happened? Start just before it went well.', h: 'Where were you, and who else was there?' },
+    { q: 'Which one minute of it would you watch again?', from: 0, lead: 'What happened', alt: 'Think of something that went right lately. Which one minute would you watch again?', h: 'What could you see or hear in that minute?' },
+    { q: 'What did you do beforehand that nobody saw?', h: 'The early start, the second try, the thing you left out.' },
+    { q: 'Who else had a hand in it, and what did they do?', h: 'Something they actually did. They may not know you noticed.' },
+    { q: 'What would you do the same way next time?', h: 'Name a day or a place if you can.' }] },
+  stuck: { n: 'Something stuck', qs: [
+    { q: 'What isn’t moving?', h: 'Its plain name. A form, a room, a chapter, a conversation.' },
+    { q: 'When did you last work on it, and what were you doing when you stopped?', from: 0, lead: 'What isn’t moving', alt: 'Think of the thing you keep walking past. When did you last work on it, and where did you stop?', h: 'What was on the screen, or in your hand?' },
+    { q: 'What have you tried so far?', h: 'Half tries too.' },
+    { q: 'Who do you know who’s got past something like this? What would they do first?', h: 'Picture them sitting down at it. What do they reach for?' },
+    { q: 'What’s a ten-minute piece of it, and when will you do it?', from: 1, lead: 'Where you stopped', h: 'Or write that you’re leaving it for now. That’s a real answer.' }] },
+  person: { n: 'A person', qs: [
+    { q: 'Who is it, and when did you last see or hear from them?', h: 'A nickname or an initial is fine.' },
+    { q: 'What did they say or do that stayed with you?', from: 0, lead: 'Who, and when', alt: 'Think of the last time you were with them. What did they say or do that stayed with you?', h: 'Their words, as near as you can get. Or what their face did.' },
+    { q: 'What else was going on for them that day?', h: 'First what you know. Then what you’re guessing.' },
+    { q: 'What haven’t you told them?', h: 'A thank you, a worry, or a small thing that still bothers you.' },
+    { q: 'Is there anything you’d like to say, ask or do now?', h: 'It can be nothing.' }] },
+  back: { n: 'A look back', qs: [
+    { q: 'What did you do a year or two ago that you miss?', h: 'A place you went, something you made, someone you saw every week.' },
+    { q: 'Pick one time you did it. What was around you?', from: 0, lead: 'What you miss', alt: 'Think of something you used to do most weeks. Where did you do it?', h: 'The light, the noise, who was there, what you’d just eaten.' },
+    { q: 'How did it stop?', h: 'Did you decide, or did you miss one week and then the next?' },
+    { q: 'What did you get back when it stopped?', h: 'Sleep, money, Saturday mornings. Maybe nothing.' },
+    { q: 'Is it worth bringing back, or were you glad to leave it?', from: 3, lead: 'What you got back', h: 'If it’s worth it, what would once this month look like? If not, you can leave it there.' }] },
+  week: { n: 'The week', qs: [
+    { q: 'Which day do you remember best, and what happened?', h: 'If it’s a blur, look at your photos or calendar, then come back.' },
+    { q: 'When did you lose track of time?', h: 'Cooking, talking, mending something.' },
+    { q: 'What did you say yes to that you’d hand back?', h: 'Or what took much longer than it should have?' },
+    { q: 'Who were you glad to be around, and what were you doing?', h: 'Ten minutes counts. So does the person at the coffee stall.' },
+    { q: 'What goes into next week first, and on which day?', h: 'Something you want in there, before the things you owe.' }] }
+};
+const ICON = {
+  choice: '<path d="M25 13h4v30h-4z" fill="#23123d"/><path d="M29 13h3v30h-3z" fill="#4a3570"/><path d="M27 3h22l8 7-8 7H27z" fill="#f0532d"/><path d="M29 20H9l-8 7 8 7h20z" fill="#ffd23f"/><path d="M12 43h34" stroke="#23123d" stroke-width="4" stroke-linecap="round"/>',
+  good: '<circle cx="29" cy="26" r="13" fill="#ffd23f"/><path d="M29 3v5M8 26H3M55 26h-5M13 10l4 4M45 10l-4 4" stroke="#23123d" stroke-width="5" stroke-linecap="round"/><path d="M2 42h54" stroke="#23123d" stroke-width="5" stroke-linecap="round"/><path d="M14 39.500h30A15 15 0 0 0 42 26H16a15 15 0 0 0-2 13.500z" fill="#e0a90c"/>',
+  stuck: '<path d="M4 41 27 9l27 32z" fill="#eadfbd"/><path d="M27 9l27 32H33z" fill="#d1c294"/><circle cx="17" cy="14" r="11" fill="#23123d"/><path d="M11 9a7 7 0 0 1 6-3" stroke="#b9a5f5" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M4 42h50" stroke="#23123d" stroke-width="4" stroke-linecap="round"/>',
+  person: '<circle cx="21" cy="14" r="11" fill="#f0532d"/><path d="M2 43a19 17 0 0 1 38 0z" fill="#f0532d"/><circle cx="42" cy="19" r="9" fill="#23123d"/><path d="M27 43a15 14 0 0 1 30 0z" fill="#23123d"/>',
+  back: '<path d="M8 6 46 2l5 34-38 5z" fill="#23123d"/><path d="M13 10l29-3 3 20-29 4z" fill="#8fd0f5"/><path d="m16 31 9-12 7 7 5-5 8 6z" fill="#3f9d74"/><circle cx="36" cy="13" r="3.500" fill="#ffd23f"/>',
+  week: '<g fill="#23123d"><rect x="1" y="20" width="6" height="23" rx="2"/><rect x="9.300" y="27" width="6" height="16" rx="2"/><rect x="17.600" y="14" width="6" height="29" rx="2"/><rect x="34.200" y="23" width="6" height="20" rx="2"/><rect x="42.500" y="17" width="6" height="26" rx="2"/><rect x="50.800" y="30" width="6" height="13" rx="2"/></g><rect x="25.900" y="2" width="6" height="41" rx="2" fill="#f0532d"/>'
+};
+const LINE_MAX = 200, KEEP = 200;
+const cut = (t, n) => { const c = [...t.trim().replace(/\s+/g, ' ')]; return c.length > n ? c.slice(0, n).join('').trimEnd() + '…' : c.join(''); };
+const answer = (s, i) => s['a' + i].trim();
+// "I don't know" and "nothing" are fair answers, but reading them back is unkind. Only when that's the whole answer.
+const VAGUE = /^(i )?(really |just |honestly |have |have got )?(don.?t (really )?(know|remember)|do not know|dunno|idk|no idea|no clue|(i.?m )?not (really )?sure|can.?t (really )?(remember|think|say)( of (anything|one))?|nothing( much| at all| really| special| comes to mind)?|never( did| do| have)?|haven.?t|none|no ?one|nobody|nowhere|not really|not much|nah|no|nope|n\/?a|不知道|不记得|忘了|没有|没什么|没想过)( yet| really| sorry| to be honest| tbh)?$/i;
+const vague = t => { const x = t.replace(/^[\s.,?!…·–—-]+|[\s.,?!…。，？！·–—-]+$/g, '').replace(/\s+/g, ' '); return !x || VAGUE.test(x); };
+const ask = (s, i) => { const x = KINDS[s.kind].qs[i], on = x.from ?? x.need, t = on === undefined ? '' : answer(s, on), usable = !!t && !vague(t); return { q: !usable && x.alt || x.q, h: x.h, lead: x.lead, said: usable && x.from !== undefined ? t : '' }; };
+const waiting = s => s.lines.find(l => l.id === s.ask);
+const due = s => { const l = waiting(s); return !!l && l.day !== Lab.today(); };   // never on the day it was written
+const dirty = s => !!s.line.trim() || [0, 1, 2, 3, 4].some(i => answer(s, i));
+// Same kind: carry on with what's there. Another kind only gets here once the old answers are gone.
+const begin = (s, k) => { if (k !== s.kind || !dirty(s)) { clear(s); s.kind = k; } if (due(s) && !s.quiet) { s.then = k; s.v = 'still'; } else s.v = 'q'; };
+const clear = s => { s.step = 0; s.line = ''; s.sure = false; for (let i = 0; i < 5; i++) s['a' + i] = ''; };
+const tally = (n, words) => `<div class="tally"><svg viewBox="0 0 92 50" aria-hidden="true">${['M14 7l3 36', 'M34 6l3 36', 'M54 5l3 36', 'M74 4l3 36', 'M5 38 87 10'].map((d, i) => `<path class="${i < n ? 'on' : ''}" d="${d}"/>`).join('')}</svg><span>${words}</span></div>`;
+const whole = s => [`${KINDS[s.kind].n}, ${Lab.sayDay(Lab.today())}`, ...[0, 1, 2, 3, 4].filter(i => answer(s, i)).map(i => `${ask(s, i).q}\n${answer(s, i)}`), ...(s.line.trim() ? [`One line to keep\n${s.line.trim()}`] : [])].join('\n\n');
+const kept = t => `<p class="kept ${t.length > 90 ? 'long' : ''}">${esc(t)}</p>`;
+const about = l => `${KINDS[l.kind].n}, ${Lab.sayDay(l.day)}${l.day.slice(0, 4) === Lab.today().slice(0, 4) ? '' : ' ' + l.day.slice(0, 4)}`;
+const nextWord = s => answer(s, s.step) ? (s.step < 4 ? 'Next question' : 'That’s the last one') : (s.step < 4 ? 'Skip this one' : 'Skip to the end');
+
+const def = {
+  id: 'five', title: 'Five questions',
+  about: 'A bet that thinking something through is easier when somebody else asks, and when you know it stops at five. It helped if you got to the end, and if the line you kept still made sense the next time.',
+  fresh: () => ({ v: 'start', kind: 'week', step: 0, a0: '', a1: '', a2: '', a3: '', a4: '', line: '', lines: [], ask: 0, edit: '', then: '', want: '', gone: null, said: '', sure: false, quiet: false, day: '' }),
+  fix(s) {
+    if (!Object.hasOwn(this.views, s.v)) s.v = 'start';
+    const text = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', known = k => typeof k === 'string' && Object.hasOwn(KINDS, k);
+    if (!known(s.kind)) { s.kind = 'week'; if (s.v !== 'lines') s.v = 'start'; }
+    s.step = Number.isInteger(s.step) && s.step >= 0 && s.step < 5 ? s.step : 0;
+    for (let i = 0; i < 5; i++) s['a' + i] = text(s['a' + i], 4000);
+    s.line = text(s.line, LINE_MAX); s.edit = text(s.edit, LINE_MAX); s.then = s.then === s.kind ? s.then : ''; s.want = known(s.want) ? s.want : ''; s.said = ''; s.gone = null; s.sure = false; s.quiet = false;
+    s.lines = (Array.isArray(s.lines) ? s.lines : []).filter(l => l && typeof l === 'object' && Number.isFinite(l.id) && text(l.t, 1) && known(l.kind) && /^\d{4}-\d\d-\d\d$/.test(l.day)).slice(0, KEEP)
+      .map(l => ({ id: l.id, t: text(l.t, LINE_MAX), kind: l.kind, day: l.day, was: text(l.was, LINE_MAX), now: ['yes', 'changed', 'gone'].includes(l.now) ? l.now : '' }));
+    if (s.v === 'done' && s.day !== Lab.today()) { clear(s); s.v = 'start'; }
+    if (s.v === 'swap' && (!dirty(s) || !s.want || s.want === s.kind)) s.v = 'start';
+    if (!waiting(s)) s.ask = 0;
+    if (!due(s)) { if (s.v === 'still' || s.v === 'change') s.v = 'start'; }
+    else if (s.v === 'start') { s.v = 'still'; s.then = ''; }        // a new visit opens with the line you kept
+  },
+  views: {
+    start: s => `<img class="art" src="art.svg" alt=""><h1>What’s on your mind?</h1><p>Five questions, one at a time. Then it ends.</p>
+      <div class="kinds">${Object.entries(KINDS).map(([k, x]) => `<button data-a="pick" data-i="${k}"><svg viewBox="0 0 58 44" aria-hidden="true">${ICON[k]}</svg>${esc(x.n)}</button>`).join('')}</div>
+      ${dirty(s) ? `<p>What you wrote for <b>${esc(KINDS[s.kind].n)}</b> is still here.</p><button class="go" data-a="pick" data-i="${s.kind}" style="width:100%;margin-bottom:12px">Carry on with it</button>` : ''}
+      ${s.lines.length ? `<button data-a="lines" style="width:100%">Lines you’ve kept (${s.lines.length})</button>` : ''}`,
+    swap: s => `<h1>Clear what you wrote?</h1><p>You’ve written something for <b>${esc(KINDS[s.kind].n)}</b>. Starting <b>${esc(KINDS[s.want].n)}</b> clears it.</p>
+      <div class="stack"><button class="go" data-a="pick" data-i="${s.kind}">Keep it and carry on</button><button data-a="swap">Clear it and start the new one</button></div><button class="plain" data-a="home">Back</button>`,
+    still: s => { const l = waiting(s); return `<h1>Still true?</h1><p>The line you kept last time. ${esc(about(l))}.</p><div class="sheet"><div class="in">${kept(l.t)}</div></div>
+      <div class="three"><button class="go" data-a="yes">Yes, still true</button><button data-a="changed">It’s changed</button><button data-a="letgo">Let it go</button></div><button class="plain" data-a="later">Not today</button>`; },
+    change: s => `<h1>How would you put it now?</h1><p>Change as much of it as you like.</p><div class="sheet short"><label class="hide" for="edit">The line, as it is now</label><textarea id="edit" data-f="edit" maxlength="${LINE_MAX}">${esc(s.edit)}</textarea></div>
+      <div class="stack"><button class="go" data-a="resave">Keep this version</button><button data-a="cancel">Go back</button></div><p role="status">${esc(s.said)}</p>`,
+    q: s => { const x = ask(s, s.step); return `<div class="q">${tally(s.step + 1, `Question ${s.step + 1} of 5<br>${esc(KINDS[s.kind].n)}`)}
+      ${x.said ? `<div class="back"><b>${esc(x.lead)}</b>${esc(cut(x.said, 140))}</div>` : ''}<h1>${esc(x.q)}</h1><p id="hint">${esc(x.h)}</p>
+      <div class="sheet"><label class="hide" for="a${s.step}">Your answer</label><textarea id="a${s.step}" data-f="a${s.step}" maxlength="4000" aria-describedby="hint">${esc(s['a' + s.step])}</textarea></div>
+      <button class="go" id="next" data-a="next" style="width:100%">${nextWord(s)}</button>
+      <div class="row"><button class="plain" data-a="prev">${s.step ? 'Back one' : 'Pick something else'}</button>${s.step && s.step < 4 ? '<button class="plain" data-a="enough">That’s enough</button>' : ''}</div>
+      ${s.step ? '' : '<p class="small">Rather talk? Tap the microphone on your phone’s keyboard and say it.</p>'}</div>`; },
+    close: s => { const any = [0, 1, 2, 3, 4].filter(i => answer(s, i)); return `<div class="q">${tally(5, 'No more questions')}<h1>One line to keep</h1><p id="lh">What would you want to read the next time you open this? Something you think, not something to do. On another day, you’ll be asked if it’s still true.</p>
+      <div class="sheet short"><label class="hide" for="line">One line to keep</label><textarea id="line" data-f="line" aria-describedby="lh" maxlength="${LINE_MAX}">${esc(s.line)}</textarea></div>
+      <button class="go" id="keep" data-a="keep" style="width:100%">${s.line.trim() ? 'Keep this line' : 'Finish without a line'}</button>
+      ${any.length ? `<h2>What you wrote</h2><div class="sheet"><div class="in">${any.map(i => `<h2>${esc(ask(s, i).q)}</h2><p>${esc(answer(s, i))}</p>`).join('')}</div></div>` : ''}
+      <div class="row"><button class="plain" data-a="reopen">Back to the questions</button><button class="plain" data-a="bin">${s.sure ? 'Tap again to throw it away' : 'Throw this one away'}</button></div></div>`; },
+    done: s => `${tally(5, 'Finished')}<h1>That’s it. You can leave it here now.</h1>${s.line.trim() ? `<div class="sheet"><div class="in">${kept(s.line.trim())}</div></div>` : '<p>No line this time. That’s fine.</p>'}
+      <p>${s.line.trim() ? 'Your line is saved.' : 'Nothing is saved.'} The button below clears your answers, and so does opening this tomorrow. Copy them first if you want them.</p>
+      <div class="stack"><button class="go" data-a="shut">Close and clear the answers</button><button data-a="copy">Copy everything</button></div>`,
+    lines: s => `<h1>Lines you’ve kept</h1>${s.lines.length ? '' : '<p>None at the moment.</p>'}
+      ${s.lines.map(l => `<div class="line"><p>${esc(l.t)}</p><p class="small">${esc(about(l))}${{ yes: '. Still true when you came back.', changed: '. You changed it later.', gone: '. You let this one go.' }[l.now] || ''}</p>${l.was ? `<p class="small">It used to say: ${esc(l.was)}</p>` : ''}<button class="plain" data-a="del" data-i="${l.id}" aria-label="Delete: ${esc(cut(l.t, 40))}">Delete</button></div>`).join('')}
+      <div role="status">${s.gone ? '<p>Deleted. <button class="plain" data-a="undo">Put it back</button></p>' : ''}</div><button data-a="home" style="width:100%">Back to the start</button>`
+  },
+  typed(s, f) {
+    const b = document.getElementById(f === 'line' ? 'keep' : 'next'); if (!b) return;
+    b.textContent = f === 'line' ? (s.line.trim() ? 'Keep this line' : 'Finish without a line') : nextWord(s);
+  },
+  actions: {
+    pick(s, k) { if (!Object.hasOwn(KINDS, k)) return; if (k !== s.kind && dirty(s)) { s.want = k; s.v = 'swap'; } else begin(s, k); },
+    swap(s) { clear(s); begin(s, s.want); },
+    next(s) { if (s.step < 4) s.step++; else s.v = 'close'; }, prev(s) { if (s.step) s.step--; else s.v = 'start'; }, enough(s) { s.v = 'close'; },
+    reopen(s) { s.v = 'q'; s.sure = false; }, bin(s) { if (!s.sure) { s.sure = true; return; } clear(s); s.v = 'start'; },
+    keep(s) {                                        // saved here, not on closing, because most people just leave
+      const t = s.line.trim();
+      if (t) { const id = Math.max(0, ...s.lines.map(l => l.id)) + 1; s.lines.unshift({ id, t, kind: s.kind, day: Lab.today(), was: '', now: '' }); s.lines.length = Math.min(KEEP, s.lines.length); s.ask = id; s.quiet = false; }
+      s.sure = false; s.day = Lab.today(); s.v = 'done';
+    },
+    shut(s) { clear(s); s.v = 'start'; },
+    copy(s, i, b) { Lab.copy(b, whole(s)); return false; },
+    yes(s) { waiting(s).now = 'yes'; after(s); }, letgo(s) { waiting(s).now = 'gone'; after(s); }, later(s) { after(s, true); },
+    changed(s) { s.edit = waiting(s).t; s.said = ''; s.v = 'change'; }, cancel(s) { s.v = 'still'; },
+    resave(s) { const l = waiting(s), t = s.edit.trim(); if (!t) { s.said = 'There’s nothing written. Go back if you’d rather let it go.'; return; } if (t !== l.t) { l.was = l.t; l.t = t; l.now = 'changed'; } else l.now = 'yes'; after(s); },
+    lines(s) { s.gone = null; s.v = 'lines'; }, home(s) { s.gone = null; s.v = 'start'; },
+    del(s, id) { const i = s.lines.findIndex(l => l.id === +id); if (i < 0) return; s.gone = { i, l: s.lines[i], ask: s.ask === +id }; s.lines.splice(i, 1); if (s.gone.ask) s.ask = 0; },
+    undo(s) { if (s.gone) { s.lines.splice(s.gone.i, 0, s.gone.l); if (s.gone.ask) s.ask = s.gone.l.id; } s.gone = null; }
+  }
+};
+// After "Still true?", carry on to whatever was picked. "Not today" keeps the line waiting for the next visit.
+function after(s, wait) { s.v = s.then ? 'q' : 'start'; s.then = ''; if (wait) s.quiet = true; else s.ask = 0; }
+const api = Lab.app(def);
+// Phones keep a page open for days without reloading it. A new day counts as a new visit.
+let day = Lab.today();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || day === Lab.today()) return; day = Lab.today();
+  const s = api.state, was = s.v; def.fix(s); if (s.v !== was || was === 'lines') api.draw(s.v !== was); else api.save();
+});
+}
+</script></body></html>

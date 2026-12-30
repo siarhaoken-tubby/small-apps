@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#ff8f6b">
+<title>Write the word</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#ff8f6b;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2);--zh:"Kaiti SC","STKaiti","KaiTi","BiauKai","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",serif}
+.levels{display:grid;gap:12px;margin:16px 0}.levels button{background:var(--card);border:0;border-radius:16px;box-shadow:0 5px 0 #cf5a35;text-align:left;display:grid;grid-template-columns:66px 1fr;gap:14px;align-items:center;padding:10px 14px 10px 10px;line-height:1.25;font-size:19px}.levels span span{display:block;font-size:15px;font-weight:500;margin-top:2px}
+.tian{display:block;background:#fffdf4;width:100%;aspect-ratio:1}.tian text{font-family:var(--zh);text-anchor:middle;font-size:84px}
+.levels .tian{width:66px}
+.say{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin:4px 0 8px}.py{font-size:clamp(28px,8.4vw,38px);font-weight:800;line-height:1.15;margin:0;outline:0}.say p{margin:2px 0 0}
+.hear{display:grid;place-items:center;width:68px;height:68px;padding:0;border-radius:50%;background:var(--card)}.hear svg{width:34px;height:34px}
+.minis{display:flex;gap:10px;margin:10px 0;justify-content:center}.minis button{padding:0;width:58px;min-height:58px;border-radius:0;border:3px solid transparent;background:none}.minis button[aria-pressed=true]{border-color:var(--ink);background:none}.minis svg{pointer-events:none}
+.pad{position:relative;width:min(100%,336px);margin:0 auto;aspect-ratio:1;box-shadow:0 7px 0 #cf5a35}.pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,336px);margin:20px auto 10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}.pair small{font-weight:700;display:block;margin-bottom:4px}.pair .tian{box-shadow:0 4px 0 #cf5a35}
+.zh{font-family:var(--zh);font-weight:400}
+.word{background:var(--card);border-radius:14px;padding:10px 14px;margin:10px 0;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;line-height:1.3}.word .zh{font-size:38px;line-height:1.15;white-space:nowrap}.word .zh.many{white-space:normal;font-size:28px}
+.src a{display:inline-block;padding:11px 0}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+// word | pinyin | meaning. Pinyin and meaning follow CC-CEDICT; the meanings are shortened.
+const LEVELS = [
+  { n: 'Everyday', d: 'School, home, food', c: '一', words: `学校|xué xiào|school
+朋友|péng you|friend
+老师|lǎo shī|teacher
+今天|jīn tiān|today
+明天|míng tiān|tomorrow
+中午|zhōng wǔ|noon
+家人|jiā rén|family member
+牛奶|niú nǎi|cow’s milk
+水果|shuǐ guǒ|fruit
+开心|kāi xīn|happy, to have a great time
+回家|huí jiā|to go home
+公园|gōng yuán|park
+生日|shēng rì|birthday
+手机|shǒu jī|mobile phone
+下雨|xià yǔ|to rain
+电视|diàn shì|television
+唱歌|chàng gē|to sing a song
+跑步|pǎo bù|to run, to jog
+喜欢|xǐ huan|to like
+时候|shí hou|time, moment` },
+  { n: 'A bit harder', d: 'More strokes, still common', c: '二', words: `准备|zhǔn bèi|to prepare
+介绍|jiè shào|to introduce
+练习|liàn xí|to practise, an exercise
+帮助|bāng zhù|to help
+环境|huán jìng|environment, surroundings
+健康|jiàn kāng|health, healthy
+认真|rèn zhēn|serious, conscientious
+礼貌|lǐ mào|manners, polite
+旅行|lǚ xíng|to travel, a trip
+图书馆|tú shū guǎn|library
+自行车|zì xíng chē|bicycle
+安静|ān jìng|quiet, calm
+干净|gān jìng|clean
+热闹|rè nao|lively, full of activity
+兴趣|xìng qù|interest, a hobby
+比赛|bǐ sài|a match, a competition
+习惯|xí guàn|habit, to be used to
+决定|jué dìng|to decide
+银行|yín háng|bank
+东西|dōng xi|thing, stuff` },
+  { n: 'You can say it, but can you write it?', d: 'The ones a keyboard lets you forget', c: '三', words: `尴尬|gān gà|awkward, embarrassed
+犹豫|yóu yù|to hesitate
+鼓励|gǔ lì|to encourage
+责任|zé rèn|responsibility, duty
+骄傲|jiāo ào|proud, arrogant
+珍惜|zhēn xī|to treasure, to cherish
+批评|pī píng|to criticise
+耐心|nài xīn|patience, patient
+误会|wù huì|to misunderstand
+诚实|chéng shí|honest
+温暖|wēn nuǎn|warm
+幽默|yōu mò|humour, humorous
+抱歉|bào qiàn|to be sorry
+竞争|jìng zhēng|to compete
+沉默|chén mò|silent
+挑战|tiǎo zhàn|a challenge, to challenge
+重复|chóng fù|to repeat
+传统|chuán tǒng|tradition
+仔细|zǐ xì|careful, attentive
+勇敢|yǒng gǎn|brave` }
+].map(l => ({ ...l, words: l.words.split('\n').map(x => { const [w, p, m] = x.split('|'); return { w, p, m }; }) }));
+const ROUND = 5, OWN = 100, HAN = /^\p{Script=Han}{1,6}$/u;
+const grid = (inside = '') => `<svg class="tian" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2v96M2 50h96" stroke="#e58a74" stroke-width="1" stroke-dasharray="4 3"/><path d="M1.500 1.500h97v97h-97z" fill="none" stroke="#c02f10" stroke-width="2.500"/>${inside}</svg>`;
+const glyph = (c, faint) => `<text lang="zh-CN" x="50" y="80" fill="${faint ? '#d8a08f' : '#23123d'}">${esc(c)}</text>`;
+const curve = pts => pts.length < 2 ? `M${pts[0][0]} ${pts[0][1]}h.1` : `M${pts[0][0]} ${pts[0][1]}` + pts.slice(1, -1).map((q, i) => { const n = pts[i + 2]; return `Q${q[0]} ${q[1]} ${(q[0] + n[0]) / 2} ${(q[1] + n[1]) / 2}`; }).join('') + `L${pts.at(-1)[0]} ${pts.at(-1)[1]}`;
+const inked = strokes => strokes.map(k => `<path d="${curve(k.map(([x, y]) => [x / 10, y / 10]))}" fill="none" stroke="#23123d" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+const now = s => s.queue[s.at], chars = s => [...now(s).w];
+const blank = s => { s.ink = chars(s).map(() => []); s.cur = 0; s.peek = false; };
+const phase = (s, p) => { s.phase = p; s.step = `${s.at}-${p}`; };
+const arrive = s => { blank(s); phase(s, now(s).again ? 'trace' : 'write'); };
+const begin = (s, words) => {                         // up to two words missed before, then the ones seen longest ago
+  const age = w => s.seen.indexOf(w.w), missed = Lab.shuffle(words.filter(w => s.missed.includes(w.w))).slice(0, 2);
+  const rest = Lab.shuffle(words.filter(w => !missed.includes(w))).sort((a, b) => age(a) - age(b));
+  s.queue = Lab.shuffle([...missed, ...rest].slice(0, ROUND)).map(w => ({ ...w, again: false, got: '', shown: false })); s.at = 0; s.v = 'word'; arrive(s);
+};
+const tidy = s => {                                   // what this round showed, one entry per word
+  const out = new Map(); for (const x of s.queue) if (x.got) { const o = out.get(x.w) || { ...x, tries: [], looks: [] }; o.tries.push(x.got); o.looks.push(x.shown); out.set(x.w, o); } return [...out.values()];
+};
+const finish = s => {
+  s.phase = ''; s.step = ''; const all = tidy(s); if (!all.length) { s.v = 'start'; s.queue = []; return; }
+  for (const x of all) { s.seen = [...s.seen.filter(w => w !== x.w), x.w].slice(-300); s.missed = s.missed.filter(w => w !== x.w); if (x.tries.at(-1) === 'no') s.missed.push(x.w); }
+  s.missed = s.missed.slice(-100); s.v = 'end';
+};
+const parse = text => {
+  const good = [], bad = [], twice = []; for (const line of text.split(/\n/).map(x => x.trim()).filter(Boolean)) {
+    const [w, p = '', ...m] = line.split(/[,，|\t]/).map(x => x.trim()), t = w.replace(/\s/g, '');
+    if (!HAN.test(t)) bad.push(line); else if (good.some(g => g.w === t)) twice.push(t); else good.push({ w: t, p: p.slice(0, 60), m: m.join(', ').slice(0, 80) });
+  } return { good: good.slice(0, OWN), bad, twice, over: good.slice(OWN).map(g => g.w) };
+};
+const names = a => a.slice(0, 5).map(x => { const c = [...x]; return `“${c.length > 30 ? c.slice(0, 30).join('') + '…' : x}”`; }).join(', ') + (a.length > 5 ? ` and ${a.length - 5} more` : '');
+const lines = n => `${n} line${n === 1 ? '' : 's'}`;
+const tell = t => { const p = document.getElementById('voice'); if (p) p.textContent = t; };
+// Accept Mandarin voices only: the shared helper can fall back to any Chinese voice, including Cantonese.
+const mandarin = async () => { for (const l of ['zh-CN', 'zh-SG', 'zh-TW']) { const v = await Lab.voiceFor(l); if (!v && !window.speechSynthesis?.getVoices().length) return null; if (v && /^(zh|cmn)([-_]hans?)?([-_](cn|sg))?$|^zh[-_]tw$/i.test(v.lang)) return v.lang; } return null; };
+let asked = 0;
+const read = async w => { const me = ++asked; tell('Looking for a voice.'); const lang = await mandarin(); if (me !== asked) return; const ok = lang && await Lab.speak(w, lang, .75); if (me !== asked) return; tell(ok ? '' : 'There’s no Mandarin voice on this device. Go by the pinyin, or ask someone to read it to you.'); };
+const quiet = () => { asked++; Lab.hush(); };          // also drops a voice that turns up after the word has gone
+const PRINT = 'It’s the printed shape, and it doesn’t show the stroke order.';
+const wordRow = x => `<div class="word"><span class="zh ${[...x.w].length > 3 ? 'many' : ''}" lang="zh-CN">${esc(x.w)}</span><span><b>${esc(x.p)}</b>${x.m ? `<br>${esc(x.m)}` : ''}</span></div>`;
+
+const api = Lab.app({
+  id: 'write', title: 'Write the word',
+  about: 'A bet that writing a word from memory, then seeing the right one straight away, makes it stick better than copying it out. It helped if you can write one of today’s words tomorrow, on paper, without looking.',
+  fresh: () => ({ v: 'start', step: '', queue: [], at: 0, cur: 0, ink: [], phase: '', peek: false, level: 0, own: [], text: '', said: '', seen: [], missed: [] }),
+  leave() { quiet(); },
+  fix(s) {
+    if (!Object.hasOwn(this.views, s.v)) s.v = 'start'; s.said = '';
+    const text = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', list = v => Array.isArray(v) ? v : [], word = x => x && typeof x === 'object' && typeof x.w === 'string' && HAN.test(x.w), clean = x => ({ w: x.w, p: text(x.p, 60), m: text(x.m, 80) });
+    s.own = list(s.own).filter(word).slice(0, OWN).map(clean); s.text = text(s.text, 9000); s.seen = list(s.seen).filter(w => typeof w === 'string').slice(-300); s.missed = list(s.missed).filter(w => typeof w === 'string').slice(-100);
+    s.level = [0, 1, 2, 3].includes(s.level) ? s.level : 0; s.queue = list(s.queue).filter(word).slice(0, 10).map(x => ({ ...clean(x), again: !!x.again, shown: x.shown === true, got: ['yes', 'no'].includes(x.got) ? x.got : '' })); s.peek = !!s.peek;
+    if (s.v === 'end' && !tidy(s).length) s.v = 'start';
+    if (s.v !== 'word') return;
+    if (!Number.isInteger(s.at) || !s.queue[s.at]) { s.v = 'start'; return; }
+    const n = chars(s).length, pt = q => Array.isArray(q) && q.length === 2 && q.every(z => Number.isFinite(z) && z >= -100 && z <= 1100);
+    s.ink = chars(s).map((c, i) => list(list(s.ink)[i]).filter(k => Array.isArray(k) && k.length && k.every(pt)).slice(0, 80)); s.cur = Number.isInteger(s.cur) && s.cur >= 0 && s.cur < n ? s.cur : 0;
+    if (!['trace', 'write', 'mark'].includes(s.phase)) phase(s, 'write');
+  },
+  views: {
+    start: s => `<img class="art" src="art.svg" alt=""><h1>Hear it, write it, check it</h1><p>Five words. Listen, write each one in a square with your finger, then look at the right one and mark your own.</p><p>If you don’t know one, tap Show me. You’ll see the printed shape. This app doesn’t show stroke order.</p>
+      <div class="levels">${LEVELS.map((l, i) => `<button data-a="level" data-i="${i}">${grid(glyph(l.c))}<span>${l.n}<span>${l.d}</span></span></button>`).join('')}
+      <button data-a="${s.own.length ? 'ownround' : 'ownlist'}">${grid(glyph('我'))}<span>My own words<span>${s.own.length ? `${s.own.length} in your list` : 'Paste this week’s spelling list'}</span></span></button></div>
+      ${s.own.length ? '<button class="plain" data-a="ownlist">Change my list</button>' : ''}
+      <div class="src small"><h2>Where this comes from</h2><p>The pinyin and meanings were checked against CC-CEDICT, a free Chinese and English dictionary, through the MDBG site. Meanings are shortened, so look there for the rest. Some words are said a little differently in different places.</p><a href="https://www.mdbg.net/chinese/dictionary" rel="noopener noreferrer" target="_blank">Look up a word on MDBG</a></div>`,
+    word: s => {
+      const x = now(s), cs = chars(s), n = cs.length, left = s.queue.length - s.at, first = !x.again;
+      const head = `<div class="say"><div><h1 class="py">${x.p ? esc(x.p) : 'Listen'}</h1><p>${x.m ? esc(x.m) : x.p ? '' : 'No pinyin for this one'}</p></div><button class="hear" data-a="hear" aria-label="Hear it"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M3 12h7l9-8v26l-9-8H3z" fill="#23123d"/><path d="M23 11q5 6 0 12M27 6q9 11 0 22" fill="none" stroke="#c02f10" stroke-width="3" stroke-linecap="round"/></svg></button></div><p id="voice" role="status" class="small"></p>`;
+      if (s.phase === 'mark') return `${head}<p>Look at every stroke. Yours is on the left, with the right one faint behind it. ${PRINT.replace('It’s', 'The right one is')}</p>
+        ${cs.map((c, i) => `<div class="pair"><div><small>Yours</small>${grid(glyph(c, true) + inked(s.ink[i]))}</div><div><small>The right one</small>${grid(glyph(c))}</div></div>`).join('')}<p class="hide">The word is <span lang="zh-CN">${esc(x.w)}</span>.</p>
+        <h2 id="mk">How did you do?</h2><div class="two" role="group" aria-labelledby="mk"><button data-a="mark" data-i="yes" class="go">Right</button><button data-a="mark" data-i="no">Not yet</button></div><p class="small">${first ? 'Not yet means it comes back once, in a little while.' : 'Either way, this one’s finished for today.'}</p>`;
+      const tr = s.phase === 'trace', next = s.cur < n - 1 ? 'Next character' : tr ? 'Hide it and write it' : 'Check', which = n > 1 ? `character ${s.cur + 1} of ${n}` : 'it';
+      return `${head}<p id="do">${tr ? `This one’s back. Trace ${which} once with your finger, then write it without help. ${PRINT}` : `Write ${which} in the square with your finger.`}</p>
+        ${s.peek ? `<div class="pair" style="grid-template-columns:repeat(${Math.min(n, 3)},1fr);max-width:${Math.min(n, 3) * 112}px;margin-inline:auto">${cs.map(c => grid(glyph(c))).join('')}</div><p class="hide">The word is <span lang="zh-CN">${esc(x.w)}</span>.</p><p class="small">${PRINT} Copy it, or hide it and try from memory.</p>` : ''}${tr ? '' : `<button data-a="peek" style="display:block;margin:0 auto 12px;min-height:46px;padding:8px 18px">${s.peek ? 'Hide it' : 'Show me'}</button>`}
+        ${n > 1 ? `<div class="minis" role="group" aria-label="Which character you’re writing">${cs.map((c, i) => `<button data-a="cur" data-i="${i}" aria-pressed="${s.cur === i}" aria-label="Character ${i + 1} of ${n}">${grid(inked(s.ink[i]))}</button>`).join('')}</div>` : ''}
+        <div class="pad">${grid(tr ? glyph(cs[s.cur], true) : '')}<canvas id="pad" role="img" aria-describedby="do" aria-label="Writing square for character ${s.cur + 1} of ${n}. You can write on paper instead."></canvas></div>
+        <div class="tools"><button data-a="undo" id="undo" ${s.ink[s.cur].length ? '' : 'disabled'}>Undo</button><button data-a="wipeone" id="wipeone" ${s.ink[s.cur].length ? '' : 'disabled'}>Clear</button></div>
+        <button class="go" data-a="on" style="width:100%">${next}</button>
+        <div class="row"><button class="plain" data-a="stop">Stop here</button>${tr ? '<button class="plain" data-a="skiptrace">Skip the tracing</button>' : ''}</div>
+        <p class="small">${left === 1 ? 'Last one.' : `${left} to go, counting this one.`} Paper works too. Write it there, then tap <b>${next}</b>.</p>`;
+    },
+    end: s => {
+      const all = tidy(s), now2 = all.filter(x => x.tries[0] === 'no' && x.tries.at(-1) === 'yes' && !x.looks.at(-1)), first = all.filter(x => x.tries[0] === 'yes' && !x.looks[0]), looked = all.filter(x => x.tries.at(-1) === 'yes' && x.looks.at(-1)), later = all.filter(x => x.tries.at(-1) === 'no'), whole = s.queue.every(x => x.got);
+      return `<h1>${now2.length ? `You got ${now2.length === 1 ? 'one' : now2.length} that you missed at first` : later.length || looked.length || !whole ? 'That’s enough for today' : 'All of them, first time'}</h1>
+        ${now2.length ? `<h2>Missed at first, then right</h2>${now2.map(wordRow).join('')}` : ''}${later.length ? `<h2>Not yet</h2>${later.map(wordRow).join('')}<p>${later.length === 1 ? 'It’ll' : 'They’ll'} turn up again in another round.</p>` : ''}${looked.length ? `<h2>Right, after a look</h2>${looked.map(wordRow).join('')}` : ''}${first.length ? `<h2>Right first time</h2>${first.map(wordRow).join('')}` : ''}
+        <p style="margin-top:20px">${later.length || now2.length || looked.length || !whole ? 'Now write one on real paper, with a real pen.' : 'Try a harder set next time. For now, you’re done.'}</p><div class="stack"><button class="go" data-a="home">Finish</button><button data-a="more">Another five</button></div>`;
+    },
+    ownlist: s => `<h1>My own words</h1><p>One word to a line. Add pinyin and a meaning after commas if you have them.</p><label for="text">Your list</label><textarea id="text" data-f="text" maxlength="9000" style="min-height:220px" placeholder="苹果, píng guǒ, apple&#10;天空">${esc(s.text)}</textarea>
+      <p role="status" style="margin-top:12px">${esc(s.said)}</p><div class="stack"><button class="go" data-a="keeplist">Keep this list</button>${s.own.length ? '<button data-a="ownround">Start a round</button>' : ''}<button data-a="home">Back to the start</button></div><p class="small">Up to six characters in a word and ${OWN} words. This app doesn’t check your pinyin.</p>`
+  },
+  drawn(s, root) {
+    const cv = root.querySelector('#pad'); if (!cv) return; const g = cv.getContext('2d'); let k = 1, live = null, id = null;
+    const pen = () => { g.strokeStyle = g.fillStyle = '#23123d'; g.lineWidth = 45 * k; g.lineCap = g.lineJoin = 'round'; };
+    const one = q => { g.stroke(new Path2D(curve(q.map(([x, y]) => [x * k, y * k])))); };
+    const paint = () => { const w = Math.round(cv.clientWidth * (devicePixelRatio || 1)); if (!w) return; if (cv.width !== w) cv.width = cv.height = w; k = w / 1000; g.clearRect(0, 0, w, w); pen(); s.ink[s.cur].forEach(one); if (live) one(live); };
+    const at = e => { const r = cv.getBoundingClientRect(), z = v => Math.round(Math.max(0, Math.min(1000, v * 1000 / r.width))); return [z(e.clientX - r.left), z(e.clientY - r.top)]; };
+    const end = () => { if (!live) return; const strokes = s.ink[s.cur]; if (strokes.length < 80) strokes.push(live); live = null; id = null; paint(); api.save(); for (const b of ['undo', 'wipeone']) document.getElementById(b).disabled = false; const m = root.querySelectorAll('.minis button')[s.cur]; if (m) m.innerHTML = grid(inked(strokes)); };
+    cv.addEventListener('pointerdown', e => { if (id !== null || e.button > 0) return; e.preventDefault(); id = e.pointerId; try { cv.setPointerCapture(id); } catch { } live = [at(e)]; paint(); });
+    cv.addEventListener('pointermove', e => { if (e.pointerId !== id || !live) return; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const q = at(c), p = live.at(-1); if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 7 && live.length < 400) live.push(q); } paint(); });
+    for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === id) end(); });
+    paint(); onresize = () => { if (cv.isConnected) paint(); };
+  },
+  actions: {
+    home(s) { quiet(); s.v = 'start'; s.queue = []; }, level(s, i) { if (!LEVELS[i]) return; s.level = +i; begin(s, LEVELS[i].words); }, ownround(s) { s.level = 3; if (s.own.length) begin(s, s.own); },
+    more(s) { const words = s.level === 3 ? s.own : LEVELS[s.level].words; if (words.length) begin(s, words); else s.v = 'start'; },
+    hear(s) { read(now(s).w); return false; }, cur(s, i) { s.cur = +i; }, undo(s) { s.ink[s.cur].pop(); }, wipeone(s) { s.ink[s.cur] = []; }, peek(s) { s.peek = !s.peek; if (s.peek) now(s).shown = true; },
+    on(s) { if (s.cur < chars(s).length - 1) { s.cur++; return; } if (s.phase === 'trace') { blank(s); phase(s, 'write'); } else { s.peek = false; phase(s, 'mark'); } },
+    skiptrace(s) { blank(s); phase(s, 'write'); },
+    mark(s, r) {
+      quiet(); const x = now(s); x.got = r; if (r === 'no' && !x.again) s.queue.splice(Math.min(s.at + 3, s.queue.length), 0, { ...x, again: true, got: '', shown: false });
+      if (s.at < s.queue.length - 1) { s.at++; arrive(s); } else finish(s);
+    },
+    stop(s) { quiet(); finish(s); },
+    ownlist(s) { s.said = ''; if (!s.text.trim()) s.text = s.own.map(x => [x.w, x.p, x.m].join(', ').replace(/[, ]+$/, '')).join('\n'); s.v = 'ownlist'; },
+    keeplist(s) {
+      const { good, bad, twice, over } = parse(s.text); if (!good.length && s.text.trim()) { s.said = `I couldn’t find a Chinese word at the start of ${names(bad)}. Your list hasn’t changed.`; return; }
+      s.own = good; s.said = [good.length ? `Kept ${good.length} word${good.length === 1 ? '' : 's'}.` : 'Your list is empty now.', bad.length ? `Skipped ${lines(bad.length)} without a Chinese word of one to six characters at the start: ${names(bad)}.` : '', twice.length ? `Already in the list: ${names(twice)}.` : '', over.length ? `Left off the end: ${names(over)}.` : ''].filter(Boolean).join(' ');
+    }
+  }
+});
+addEventListener('pagehide', quiet);
+}
+</script></body></html>

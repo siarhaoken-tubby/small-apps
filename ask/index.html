@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#ff9ecb">
+<title>Ask one thing</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#ff9ecb;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+.napkin{position:relative;background:#fff8e1;padding:30px 24px 34px;margin:18px 0 22px;box-shadow:0 7px 0 #d9568f;border-radius:4px 4px 34px 4px;overflow:hidden;min-height:210px;display:flex;flex-direction:column;justify-content:center}
+.napkin::before{content:"";position:absolute;inset:8px;border:2px dashed #f0c9d9;border-radius:2px 2px 28px 2px;pointer-events:none}
+.napkin::after{content:"";position:absolute;right:-34px;bottom:-40px;width:130px;height:130px;border-radius:50%;border:7px solid #e8d3b0;border-left-color:#efe0c4}
+.napkin p{position:relative;z-index:1;margin:0;font-size:clamp(26px,7.6vw,34px);font-weight:800;line-height:1.17;letter-spacing:-.01em}.napkin p.long{font-size:20px}
+.napkin small{position:relative;z-index:1;font-weight:700;margin-bottom:8px}
+.doors{display:grid;gap:12px;margin:14px 0}.doors button{background:var(--card);border:0;border-radius:18px;text-align:left;display:grid;grid-template-columns:56px 1fr;gap:14px;align-items:center;padding:12px 14px;box-shadow:0 5px 0 #d9568f;line-height:1.3}.doors span span{display:block;font-weight:500;font-size:15px;margin-top:2px}
+.doors svg{width:56px;height:50px}
+.away{text-align:center;padding-top:6px}.away svg{width:min(210px,56vw);margin:6px auto 4px;display:block}.away .napkin{min-height:0;text-align:left}
+.five li{background:var(--card);border-radius:18px 18px 18px 4px;padding:12px 16px;margin:10px 0}.five b{display:block;font-size:19px;line-height:1.25}
+.talk{display:grid;gap:12px;margin:14px 0}
+.who{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:end}.who svg{width:62px;height:62px}
+.b{background:var(--card);border-radius:20px 20px 20px 4px;padding:13px 16px;font-size:18px;line-height:1.42}.b small{display:block;font-weight:700}
+.b.you{background:#23123d;color:#fff8e1;border-radius:20px 20px 4px 20px;justify-self:end;max-width:86%}
+.b u{text-decoration-thickness:3px;text-decoration-color:#d9568f;text-underline-offset:4px;font-weight:700}
+.b.note{background:transparent;border:2px solid var(--ink);border-radius:14px;font-size:16px}
+.deck{position:relative;background:var(--card);border-radius:22px;padding:22px 20px;margin:20px 6px 30px 0;box-shadow:5px 6px 0 -1px #fff8e1,5px 6px 0 1px #23123d,10px 12px 0 -1px #fff8e1,10px 12px 0 1px #23123d;border:2px solid #23123d;min-height:300px;display:flex;flex-direction:column;justify-content:space-between}
+.deck .r{font-weight:700;font-size:15px;display:flex;justify-content:space-between;gap:10px}.deck p.ask{font-size:clamp(27px,8vw,36px);font-weight:800;line-height:1.14;margin:18px 0}
+.glass{display:grid;grid-template-columns:70px 1fr;gap:16px;align-items:center;min-height:96px}.glass svg{width:70px;height:92px}.glass b{font-size:21px;line-height:1.2}
+.count{display:grid;grid-template-columns:56px 1fr 56px;gap:12px;align-items:center;text-align:center;font-weight:800;font-size:24px;margin:10px 0 18px}.count button{padding:0;font-size:24px}
+.top3{display:grid;grid-template-columns:minmax(0,1fr) 124px;gap:12px;align-items:center}.top3 h1{font-size:clamp(28px,8.4vw,42px);margin:4px 0}.top3 .art{margin:0;border-radius:14px}
+.begin label{margin:8px 0 5px}.begin h2{margin:14px 0 6px}.begin .chips{gap:7px;margin:6px 0 12px}.begin .chips button{padding:8px 12px;font-size:16px}
+@media(max-width:350px){.top3{grid-template-columns:minmax(0,1fr) 92px;gap:8px}.top3 h1{font-size:26px}.begin label{margin-top:4px}.begin h2{font-size:18px;margin:10px 0 4px}.begin .chips{gap:5px;margin-bottom:10px}.begin .chips button{padding:8px 9px;font-size:15px}}
+@media(min-width:480px){.top3{grid-template-columns:minmax(0,1fr) 230px}}
+.person{background:var(--card);border-radius:14px;padding:14px 16px 4px;margin:12px 0}.person p{margin:0}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+const MOODS = { p: 'A proper catch-up', l: 'Keep it light', c: 'They’ve had a lot on', t: 'Make a plan', n: 'Getting to know them' };
+// [group: now, ahead, changed or together, which moods it suits, question]
+const QUESTIONS = [
+  ['now', 'pln', 'What’s taking up most of your week at the moment?'],
+  ['now', 'ln', 'What did you do last weekend?'],
+  ['now', 'ln', 'What have you been cooking lately?'],
+  ['now', 'ln', 'What are you watching or reading these days?'],
+  ['now', 'pn', 'Is work busier or quieter than it was last month?'],
+  ['now', 'pl', 'Who have you seen lately?'],
+  ['now', 'c', 'How are you sleeping?'],
+  ['now', 'ln', 'What did you do today before you got here?'],
+  ['now', 'pc', 'How’s everyone at home?'],
+  ['now', 'pl', 'What’s been the best bit of your week?'],
+  ['now', 'pl', 'What’s been annoying you lately?'],
+  ['now', 'l', 'Where have you been eating?'],
+  ['now', 'pnc', 'What do your evenings look like these days?'],
+  ['now', 'pn', 'What are you in the middle of?'],
+  ['now', 'ln', 'What’s the last photo you took?'],
+  ['now', 'pn', 'Do you like where you’re living?'],
+  ['now', 'ln', 'What’s good near where you live?'],
+  ['now', 'ln', 'What do you do with your Sundays?'],
+  ['now', 'lc', 'Have you eaten?'],
+  ['now', 'ln', 'Was it easy getting here?'],
+  ['now', 'pc', 'Are you getting any time to yourself?'],
+  ['ahead', 'pln', 'What are you looking forward to?'],
+  ['ahead', 'pln', 'Are you doing anything for the holidays?'],
+  ['ahead', 'pl', 'Have you got anyone coming to stay soon?'],
+  ['ahead', 'ln', 'Have you got a trip coming up?'],
+  ['ahead', 'ln', 'What are you doing this weekend?'],
+  ['ahead', 'pc', 'Is there anything coming up you’d rather skip?'],
+  ['ahead', 'pn', 'Is there something you want to learn next?'],
+  ['ahead', 'lcn', 'When’s your next day off, and what will you do with it?'],
+
+  ['ahead', 'lt', 'What are you doing for your birthday?'],
+  ['ahead', 'p', 'What do you need to get done this month?'],
+  ['changed', 'pc', 'What’s changed since I last saw you?'],
+  ['changed', 'pn', 'What’s new at work?'],
+  ['changed', 'p', 'What have you stopped doing?'],
+  ['changed', 'c', 'Is it any easier than when we last talked?'],
+  ['changed', 'pcn', 'How’s your year been?'],
+  ['changed', 'pln', 'Have you been anywhere new this year?'],
+  ['changed', 'ln', 'Have you bought anything good lately?'],
+  ['changed', 'c', 'How have the last few weeks been?'],
+  ['changed', 'l', 'What have you thrown out or given away lately?'],
+
+  ['changed', 'c', 'Who’s been around to help?'],
+  ['together', 'tl', 'What should we do next time?'],
+  ['together', 'tl', 'Is there somewhere you’ve been wanting to eat?'],
+  ['together', 'tlc', 'Shall we go for a walk after this?'],
+  ['together', 'tp', 'What haven’t we done in ages?'],
+  ['together', 'tc', 'Is there something you want a hand with?'],
+  ['together', 't', 'Do you want to cook together one evening?'],
+  ['together', 'tl', 'Is there a film or a show you want someone to go with?'],
+  ['together', 'tlc', 'Next time, would you rather stay in or go out?'],
+  ['together', 't', 'Who else should we bring next time?'],
+  ['together', 'tl', 'Shall we get something to eat?'],
+  ['together', 'tp', 'When are you free next?'],
+  ['together', 'tc', 'Do you want to come over for dinner sometime?'],
+  ['together', 'tp', 'If we both took a day off, where would we go?'],
+  ['together', 'tp', 'What could we do every month?'],
+  ['together', 'c', 'Would it help if I came over one evening?'],
+  ['together', 'tn', 'Is there a class you’d try if someone went with you?']
+];
+const FOLLOW = [
+  ['Why did you find that interesting?', 'When they light up about something you know nothing about.'],
+  ['What happened next?', 'When the story stops too early.'],
+  ['Is that the long-term plan?', 'When they mention something new: a job, a class, a place.'],
+  ['What was that like?', 'When they tell you what happened, but not how it was.'],
+  ['Tell me more about the …', 'Any time. Use a word they just said.']
+];
+// The line, then for each part you can pick up: [the part, what you ask, what they say, a note if it went quiet]
+const TALKS = [
+  ['Tam', 'Work’s been mad. We moved offices, and now I share a desk with a man who hums.', [
+    ['a man who hums', 'Tell me more about the man who hums.', 'All day. One song. I’ve started humming it on the train, and I don’t even like it.'],
+    ['We moved offices', 'What was that like?', 'Boxes for a week. I found a plant nobody owned, so now I have a plant.'],
+    ['Work’s been mad', 'Tell me more about the work.', 'Oh, just busy. You know how it is.', 'A big word like work often gets a small answer. The desk is still there to ask about.']]],
+  ['Joan', 'Not much. Went to my aunt’s, fixed her gate, came home.', [
+    ['fixed her gate', 'What happened next?', 'It fell off again. I’m going back on Saturday with proper hinges. I’m quite excited about the hinges.'],
+    ['my aunt’s', 'What was that like?', 'Nice, actually. She fed me twice and told me about the year she drove a lorry.'],
+    ['Not much', 'What did you do with the rest of it?', 'Ha. I slept till ten on Sunday. It was great.']]],
+  ['Ravi', 'I’ve started swimming again. Only Tuesdays. I’m slower than everyone’s granny.', [
+    ['started swimming again', 'Is that the long-term plan?', 'I’d like to swim in the sea one day. Not far. Out to a buoy and back.'],
+    ['Only Tuesdays', 'Tell me more about the Tuesdays.', 'It’s the one night nobody needs me. I get chips after and eat them in the car park.'],
+    ['everyone’s granny', 'What was that like?', 'She overtook me and said well done. Now I go for that.']]],
+  ['Mei', 'We might move. The flat’s fine, it’s just the stairs, with Dad’s knee.', [
+    ['We might move', 'Is that the long-term plan?', 'Maybe. I’d miss the market downstairs. I haven’t told anyone that yet.'],
+    ['Dad’s knee', 'Tell me more about the knee.', 'He slipped in March. He says it’s fine. He goes down the stairs backwards when he thinks I’m not looking.'],
+    ['The flat’s fine', 'Tell me more about the flat.', 'It’s a flat. It has one good window.', 'Not much there. The move and the knee are still open.']]],
+  ['Leo', 'I watched three hours about bridges last night.', [
+    ['bridges', 'Why did you find that interesting?', 'They put microphones on some of them, to hear a wire snap. I can’t stop thinking about it.'],
+    ['three hours', 'What was that like?', 'I forgot to eat. I had cereal at midnight, standing up.'],
+    ['last night', 'What happened next?', 'I went to bed. That’s the whole story.', 'Some parts don’t lead anywhere, and that’s all right. He’d happily do bridges.']]],
+  ['Nadia', 'I said I’d sing at my cousin’s wedding, and now I have to do it.', [
+    ['I said I’d sing', 'What happened next?', 'She cried, so I couldn’t take it back. I practise in the car with the windows up.'],
+    ['my cousin’s wedding', 'Tell me more about the wedding.', 'Two hundred people and a karaoke machine. She’s wearing trainers. It’ll be lovely.'],
+    ['I have to do it', 'Is that the long-term plan?', 'Singing? No. One song, one time, then I retire.']]],
+  ['Sam', 'I’m all right. Bit tired. The baby’s discovered shouting.', [
+    ['discovered shouting', 'What was that like?', 'Loud. He mostly shouts at the fridge. He’s got something against the fridge.'],
+    ['Bit tired', 'Tell me more about the tired bit.', 'Since about October, really. I don’t usually say it. Thanks for asking.', 'You don’t have to fix it. You asked, and he told you.'],
+    ['I’m all right', 'What’s going well?', 'Nobody’s ill and there are clean shirts. That counts.']]],
+  ['Priya', 'I gave up the pottery class. I kept making the same bowl.', [
+    ['the same bowl', 'Tell me more about the bowl.', 'It’s slightly too small for anything. I’ve got nine. You’re getting one.'],
+    ['gave up', 'What was that like?', 'A relief. Then I walked past on Thursday, saw the lights on, and felt a bit sad.'],
+    ['the pottery class', 'Is that the long-term plan?', 'No more clay till spring. That room is freezing.']]],
+  ['Ollie', 'I finally talked to my neighbour. We’ve both been feeding the same cat.', [
+    ['the same cat', 'What happened next?', 'We compared names. He’s Biscuit at mine and Gerald at hers. He answers to neither.'],
+    ['finally talked', 'What was that like?', 'Easy, in the end. Six years of nodding, and it took a cat.'],
+    ['my neighbour', 'Tell me more about the neighbour.', 'She used to mend pianos. She’s going to look at mine.']]],
+  ['Wen', 'I’ve got an interview on Friday. I don’t know if I even want it.', [
+    ['don’t know if I even want it', 'What’s putting you off?', 'I like who I have lunch with. It’s more money, but still. That sounds silly out loud.', 'It doesn’t need an answer from you. Wen is still working it out.'],
+    ['an interview', 'Tell me more about the job.', 'What I do now, in a bigger building, with a title nobody understands.'],
+    ['on Friday', 'What happens next?', 'I iron a shirt. Then they ring, or they don’t.']]]
+];
+const ROUNDS = [
+  { n: 'News', cards: ['What’s your news?'] },
+  { n: 'What’s next', cards: ['What’s the next thing you actually want to go to?', 'What are you doing this weekend?', 'What are you trying to finish?', 'What have you got tickets for, or wish you had?', 'What are you waiting to hear about?', 'Where are you going next, even if it’s near?', 'What are you learning, or about to?', 'What have you said yes to lately?', 'What do you have to decide soon?', 'Who are you seeing next, after this?', 'What do you need to sort out this month?', 'What are you looking forward to eating?'] },
+  { n: 'What you’d love to do', cards: ['What would you love to do if someone else booked it?', 'Where would you take all of us for a day?', 'What would you do with a free Tuesday?', 'What did you love doing at ten that you’d do again?', 'What would you learn if the lessons were free?', 'What would you cook for everyone here?', 'Who would you like to spend a whole day with?', 'Which of your plans would you like company for?', 'What would you do if we all had tomorrow off?', 'Which place would you go back to?', 'What would you like to make with your hands?', 'What would you like to see before you’re too busy again?'] }
+];
+const MINUTE = 60000, NOTE = 160, NAME = 30, MANY = 40;
+const FACES = [['#8a4b2d', '#23123d', '#5bc0be'], ['#f0c09a', '#b5482a', '#ffd23f'], ['#6b3a22', '#160a29', '#f0532d'], ['#edbf91', '#23123d', '#7fd1ae'], ['#d99a6c', '#5a2a1c', '#8fd0f5']];
+const face = i => { const [skin, hair, top] = FACES[i % 5], long = i % 2; return `<svg viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="31" fill="#d9568f"/><path d="M8 62a23 20 0 0 1 46 0z" fill="${top}"/>${long ? `<path d="M14 26a17 18 0 0 1 34 0v18H14z" fill="${hair}"/>` : ''}<path d="M26 36h10v10a5 4 0 0 1-10 0z" fill="${skin}"/><circle cx="31" cy="27" r="13" fill="${skin}"/><path d="M17 27a14 15 0 0 1 28 0q-6-8-15-8t-13 8z" fill="${hair}"/><path d="M26 31.500q5 5 10 0" fill="none" stroke="#23123d" stroke-width="2" stroke-linecap="round"/><circle cx="26.500" cy="26.500" r="1.700" fill="#23123d"/><circle cx="35.500" cy="26.500" r="1.700" fill="#23123d"/></svg>`; };
+const key = n => n.trim().replace(/\s+/g, ' ').toLowerCase();
+const person = s => s.who.trim() && s.people.find(x => key(x.n) === key(s.who));
+const draw1 = s => {                                // one that suits, and hasn't come up lately
+  const fits = QUESTIONS.map((q, i) => i).filter(i => QUESTIONS[i][1].includes(s.mood) && i !== s.q);
+  const fresh = fits.filter(i => !s.used.includes(i)); s.q = Lab.shuffle(fresh.length ? fresh : fits)[0];
+  s.used = [...s.used.filter(i => i !== s.q), s.q].slice(-24);
+};
+const napkin = (t, small = '') => `<div class="napkin">${small ? `<small>${esc(small)}</small>` : ''}<p class="${t.length > 90 ? 'long' : ''}">${esc(t)}</p></div>`;
+const carried = s => s.useNote && person(s) ? napkin(person(s).note, 'Ask about') : napkin(QUESTIONS[s.q][2]);
+const marked = (line, parts) => { let h = esc(line); for (const [p] of parts) h = h.replace(esc(p), `<u>${esc(p)}</u>`); return h; };
+const left = s => Math.max(0, Math.min(60, Math.ceil((s.t0 + MINUTE - Date.now()) / 1000)));
+const glass = n => { const y = 86 - 66 * n / 60; return `<svg viewBox="0 0 70 92" aria-hidden="true"><path d="M8 6h54l-7 82H15z" fill="#fff" stroke="#23123d" stroke-width="4" stroke-linejoin="round"/><path id="drink" d="${drink(y)}" fill="#f0532d"/><path d="M44 2 34 80" stroke="#23123d" stroke-width="5" stroke-linecap="round"/></svg>`; };
+const drink = y => { const w = (y - 6) * 7 / 82; return `M${11 + w} ${y}H${59 - w}L53 85H17z`; };
+const timeWords = n => n ? `${n} second${n === 1 ? '' : 's'} left` : 'That’s the minute. Finish your sentence, then pass it on.';
+let tick = null; const still = () => { clearInterval(tick); tick = null; };
+const deal = s => { const c = ROUNDS[s.round].cards; if (!s.deck.length) s.deck = Lab.shuffle(c.map((x, i) => i)); s.card = s.deck.pop(); s.t0 = 0; s.step = `${s.round}-${s.turn}`; };
+
+const def = {
+  id: 'ask', title: 'Ask one thing',
+  about: 'A bet that one plain question, and one follow-up, beats a list of clever ones. It helped if you asked it out loud, and heard something you didn’t know.',
+  fresh: () => ({ v: 'start', step: '', who: '', mood: 'p', q: 0, useNote: false, swaps: 0, used: [], people: [], note: '', shown: '', said: '', sure: '', day: '', gone: null, order: [], at: 0, pick: -1, size: 4, round: 0, turn: 0, card: 0, deck: [], t0: 0 }),
+  leave: still,
+  fix(s) {
+    still(); if (!Object.hasOwn(this.views, s.v) || s.v === 'bye') s.v = 'start';
+    const text = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d, ids = (v, n) => [...new Set(Array.isArray(v) ? v : [])].filter(i => Number.isInteger(i) && i >= 0 && i < n);
+    s.who = text(s.who, NAME); s.note = text(s.note, NOTE); s.shown = text(s.shown, NOTE); s.sure = ''; s.said = ''; s.gone = null; s.mood = typeof s.mood === 'string' && Object.hasOwn(MOODS, s.mood) ? s.mood : 'p'; s.q = int(s.q, 0, QUESTIONS.length - 1, 0); s.swaps = int(s.swaps, 0, 99, 0); s.used = ids(s.used, QUESTIONS.length).slice(-24);
+    s.people = (Array.isArray(s.people) ? s.people : []).filter(x => x && typeof x.n === 'string' && x.n.trim() && typeof x.note === 'string' && x.note.trim()).slice(0, MANY).map(x => ({ n: x.n.slice(0, NAME), note: x.note.slice(0, NOTE), day: /^\d{4}-\d\d-\d\d$/.test(x.day) ? x.day : Lab.today() }));
+    s.day = typeof s.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.day) ? s.day : ''; if (s.v === 'away' && s.day !== Lab.today()) s.v = 'went';
+    s.useNote = !!s.useNote && !!person(s); s.order = ids(s.order, TALKS.length); s.at = int(s.at, 0, 2, 0); s.pick = int(s.pick, -1, 2, -1); if (s.v === 'talk' && s.order.length <= s.at) s.v = 'follow';
+    s.size = int(s.size, 2, 12, 4); s.round = int(s.round, 0, 2, 0); s.turn = int(s.turn, 0, s.size - 1, 0); s.card = int(s.card, 0, ROUNDS[s.round].cards.length - 1, 0); s.deck = ids(s.deck, ROUNDS[s.round].cards.length); s.t0 = Number.isFinite(s.t0) && s.t0 > 0 && s.t0 <= Date.now() ? s.t0 : 0; s.step = typeof s.step === 'string' ? s.step : '';
+  },
+  views: {
+    start: s => `<div class="begin"><div class="top3"><h1>Who are you seeing?</h1><img class="art" src="art.svg" alt=""></div>
+      <label for="who">A nickname, if you like</label><input id="who" data-f="who" maxlength="${NAME}" value="${esc(s.who)}" autocomplete="off" placeholder="You can leave this empty">
+      <h2 id="how">How do you want it to go?</h2><div class="chips" role="group" aria-labelledby="how">${Object.entries(MOODS).map(([k, n]) => `<button data-a="mood" data-i="${k}" aria-pressed="${s.mood === k}">${n}</button>`).join('')}</div>
+      <button class="go" id="give" data-a="give" style="width:100%">Give me one question</button></div>
+      ${s.people.length ? `<h2 id="kn" style="margin-top:20px">Or someone you left a note about</h2><div class="chips" role="group" aria-labelledby="kn">${s.people.slice(0, 8).map((x, i) => `<button data-a="known" data-i="${i}">${esc(x.n)}</button>`).join('')}</div>` : ''}
+      <div class="doors" style="margin-top:26px"><button data-a="follow"><svg viewBox="0 0 56 50" aria-hidden="true"><path d="M8 4h30a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7H20L9 35l1-9H8a7 7 0 0 1-7-7v-8a7 7 0 0 1 7-7z" fill="#f0532d"/><path d="M26 22h22a7 7 0 0 1 7 7v6a7 7 0 0 1-7 7h-1l2 8-10-8H26a7 7 0 0 1-7-7v-6a7 7 0 0 1 7-7z" fill="#23123d"/></svg><span>When they answer<span>Five follow-ups, and a quick practice</span></span></button>
+      <button data-a="group"><svg viewBox="0 0 56 50" aria-hidden="true"><ellipse cx="28" cy="29" rx="20" ry="12" fill="#23123d"/><g fill="#f0532d"><circle cx="28" cy="7" r="6.500"/><circle cx="5" cy="24" r="5"/><circle cx="51" cy="24" r="5"/></g><g fill="#5bc0be"><circle cx="14" cy="44" r="6"/><circle cx="42" cy="44" r="6"/></g><path d="m22 26 9-3 4 7-9 3z" fill="#fff8e1"/></svg><span>At the table<span>For a group. One card, passed round</span></span></button></div>
+      ${s.people.length ? '<button class="plain" data-a="people">Your notes for next time</button>' : ''}`,
+    give: s => { const x = person(s); return s.useNote && x ? `<h1>You left yourself a note</h1><p>After you last saw ${esc(x.n)}, ${esc(Lab.sayDay(x.day))}.</p>${carried(s)}<div class="stack"><button class="go" data-a="take">I’ll ask about that</button><button data-a="other">Give me a question instead</button></div><button class="plain" data-a="home">Back</button>`
+      : `<h1>${s.who.trim() ? `For ${esc(s.who.trim())}` : 'Here’s one'}</h1>${carried(s)}<p>Say it in your own words. ${s.swaps >= 3 ? 'Any of these will do. The listening matters more.' : 'Then wait. A gap is fine.'}</p>
+      <div class="stack"><button class="go" data-a="take">I’ll ask that</button><button data-a="other">Give me a different one</button></div><button class="plain" data-a="home">Back</button>`; },
+    away: s => `<div class="away"><svg viewBox="0 0 210 104" aria-hidden="true"><ellipse cx="105" cy="92" rx="100" ry="11" fill="#d9568f"/><path d="M28 62 150 46q7-1 11 4l22 25q5 6-3 7L58 98q-7 1-12-4L25 70q-4-7 3-8z" fill="#23123d"/><path d="M46 94q5 5 12 4l122-16q6-1 5-4l1 5q0 4-6 5L58 104q-8 1-13-4z" fill="#0f0720"/><circle cx="46" cy="69" r="6" fill="#5bc0be"/><circle cx="60" cy="67" r="4" fill="#5b4a86"/></svg><h1>Phone away now</h1>${carried(s)}<p>Ask it early. Then pick up one thing from the answer and ask about that.</p><button data-a="back" style="width:100%">I’m back</button></div>`,
+    went: s => `<h1>How did it go?</h1><p>${s.day ? `You had this one ready on ${esc(Lab.sayDay(s.day))}.` : 'You had this one ready last time.'}</p>${carried(s)}
+      <div class="stack"><button class="go" data-a="back">We talked</button><button data-a="take">I haven’t seen them yet</button></div><button class="plain" data-a="home">Start again</button>`,
+    after: s => { const x = person(s), mine = x && x.note === s.shown; return `<h1>Anything to ask about next time?</h1><p>One line, or nothing. The knee, the interview, the cat.</p>
+      ${s.who.trim() && !s.said ? `<p>This is for <b>${esc(s.who.trim())}</b>.</p>` : `<label for="who">Who was it? A nickname is fine</label><input id="who" data-f="who" maxlength="${NAME}" value="${esc(s.who)}" autocomplete="off">`}
+      <label for="note">Ask about this next time</label><input id="note" data-f="note" maxlength="${NOTE}" value="${esc(s.note)}" autocomplete="off">${mine ? '<p class="small" style="margin-top:8px">That’s your last note. Change it, clear it, or leave it for another time.</p>' : ''}
+      <p role="status">${esc(s.said)}</p><div class="stack"><button class="go" id="save" data-a="save">${s.note.trim() ? 'Keep the note' : 'Finish'}</button></div>`; },
+    bye: s => `<h1>Good. That’s all.</h1><p>${s.said ? esc(s.said) : 'Nothing kept. See them again soon.'}</p><button class="go" data-a="home" style="width:100%">Back to the start</button>`,
+    people: s => `<h1>Notes for next time</h1><p>They come up when you pick that nickname again.</p>${s.people.length ? '' : '<p>Nothing here now.</p>'}${s.people.map((x, i) => `<div class="person"><p><b>${esc(x.n)}</b></p><p>${esc(x.note)}</p><button class="plain" data-a="forget" data-i="${i}" aria-label="Delete the note about ${esc(x.n)}">Delete</button></div>`).join('')}
+      <div role="status">${s.gone ? '<p>Deleted. <button class="plain" data-a="undo">Put it back</button></p>' : ''}</div><button data-a="home" style="width:100%">Back to the start</button>`,
+    follow: () => `<h1>When they answer</h1><p>You don’t need a second clever question. Pick up one thing they said, and use one of these or your own words.</p><ul class="five">${FOLLOW.map(([q, w]) => `<li><b>${q}</b>${w}</li>`).join('')}</ul>
+      <div class="stack"><button class="go" data-a="practise">Try it on three made-up friends</button><button data-a="home">Back to the start</button></div>`,
+    talk: s => { const id = s.order[s.at], [name, line, parts] = TALKS[id], x = parts[s.pick]; return `<h1>${name} says</h1><p>Made-up friend, ${s.at + 1} of 3</p>
+      <div class="talk"><div class="who">${face(id)}<div class="b">${marked(line, parts)}</div></div></div>
+      <h2 id="pq">Which part do you pick up?</h2><div class="stack" role="group" aria-labelledby="pq">${parts.map(([p], i) => `<button data-a="pickup" data-i="${i}" aria-pressed="${s.pick === i}">${esc(p[0].toUpperCase() + p.slice(1))}</button>`).join('')}</div>
+      <div class="talk" aria-live="polite" id="reply">${x ? `<div class="b you"><small>You</small>${esc(x[1])}</div><div class="who">${face(id)}<div class="b">${esc(x[2])}</div></div>${x[3] ? `<div class="b note">${esc(x[3])}</div>` : ''}` : ''}</div>
+      ${x ? `<button class="go" data-a="nextfriend" style="width:100%">${s.at < 2 ? 'Next friend' : 'That’s three. Finish'}</button><p class="small" style="margin-top:12px">Or tap another part to see where it goes.</p>` : ''}<button class="plain" data-a="home">Stop here</button>`; },
+    talked: () => `<h1>That’s all there is to it</h1><p>They say three things. You pick one and ask about it. If it goes quiet, there are two more.</p><p>Try it on the next person who tells you about their day.</p><div class="stack"><button class="go" data-a="home">Finish</button><button data-a="practise">Three more friends</button></div>`,
+    group: s => `<h1>At the table</h1><p>Hand the phone round. Whoever’s holding it reads their card out loud and answers it. Then they pass it on.</p>
+      <div class="card"><ol><li><b>1. News.</b> A minute each, so everyone gets a go.</li><li><b>2. What’s next.</b> Take as long as you like.</li><li><b>3. What you’d love to do.</b> Listen out for something you could do together.</li></ol></div>
+      <h2 id="hm">How many of you?</h2><div class="count" role="group" aria-labelledby="hm"><button data-a="size" data-i="-1" aria-label="One fewer" ${s.size <= 2 ? 'disabled' : ''}>–</button><span role="status">${s.size} people</span><button data-a="size" data-i="1" aria-label="One more" ${s.size >= 12 ? 'disabled' : ''}>+</button></div>
+      <div class="stack"><button class="go" data-a="deal">Deal the first card</button><button data-a="home">Back to the start</button></div>`,
+    table: s => { const r = ROUNDS[s.round], last = s.turn === s.size - 1, n = left(s); return `<h1 class="hide">${r.n}, person ${s.turn + 1}</h1><div class="deck"><div class="r"><span>Round ${s.round + 1} of 3: ${r.n}</span><span>${s.turn + 1} of ${s.size}</span></div>
+      <p class="ask">${r.cards[s.card]}</p>${s.round ? '<p style="margin:0">No clock on this one.</p>' : s.t0 ? `<div class="glass">${glass(n)}<b id="left" role="timer">${timeWords(n)}</b></div>` : '<button class="go" data-a="minute">Start my minute</button>'}</div>
+      <div class="stack"><button class="${s.round || s.t0 ? 'go' : ''}" data-a="pass">${!last ? 'Done. Pass it on' : s.round < 2 ? `Done. On to round ${s.round + 2}` : 'Done. That was the last card'}</button>${s.round ? '<button data-a="swap">Swap this card</button>' : ''}</div><button class="plain" data-a="endtable">Stop the game here</button>`; },
+    tabled: s => `<h1>Put the phone in the middle and leave it there</h1><p>${s.size > 2 ? 'Somebody said something you’d like to do too. Ask them about it.' : 'One of you said something the other would like to do too. Start there.'}</p><button class="go" data-a="home" style="width:100%">Finish</button>`
+  },
+  typed(s, f) { if (f === 'who') { s.sure = ''; s.said = ''; const w = document.querySelector('#app [role=status]'); if (w) w.textContent = ''; } const b = document.getElementById('save'); if (f === 'note' && b) b.textContent = s.note.trim() ? 'Keep the note' : 'Finish'; },
+  drawn(s) {
+    still(); if (s.v !== 'table' || s.round || !s.t0) return;
+    let was = left(s); if (!was) return;
+    tick = setInterval(() => { const n = left(s), el = document.getElementById('left'); if (!el) return still(); if (n === was) return; was = n; el.textContent = timeWords(n); document.getElementById('drink').setAttribute('d', drink(86 - 66 * n / 60)); if (!n) { still(); Lab.beep(520, .5, 0, .15); } }, 200);
+  },
+  actions: {
+    home(s) { s.v = 'start'; s.said = ''; s.gone = null; s.t0 = 0; },
+    mood(s, k) { if (Object.hasOwn(MOODS, k)) s.mood = k; },
+    known(s, i) { s.who = s.people[i]?.n || ''; s.useNote = true; s.swaps = 0; s.v = 'give'; },
+    give(s) { s.useNote = !!person(s); s.swaps = 0; if (!s.useNote) draw1(s); s.v = 'give'; },
+    other(s) { if (s.useNote) s.useNote = false; else s.swaps++; draw1(s); },
+    take(s) { s.day = Lab.today(); s.v = 'away'; }, back(s) { s.note = s.shown = person(s)?.note || ''; s.said = ''; s.sure = ''; s.v = 'after'; },
+    save(s) {
+      const n = s.who.trim(), t = s.note.trim(), old = person(s);
+      if (t && !n) { s.said = 'Add a nickname, so the note has someone to belong to.'; return; }
+      // the second tap counts for this person only
+      if (t && old && old.note !== s.shown && s.sure !== key(old.n)) { s.sure = key(old.n); s.said = `You already have a note for ${old.n}: ${old.note}. Tap again to replace it.`; return; }
+      if (n && (t || old && old.note === s.shown)) { s.people = s.people.filter(x => x !== old); if (t) { s.people.unshift({ n, note: t, day: old?.note === t ? old.day : Lab.today() }); s.people.length = Math.min(MANY, s.people.length); } }
+      s.said = t ? `Next time you pick ${n}, you’ll see your note.` : ''; s.who = ''; s.note = ''; s.useNote = false; s.v = 'bye';
+    },
+    people(s) { s.gone = null; s.v = 'people'; }, forget(s, i) { const x = s.people[+i]; if (!x) return; s.gone = { i: +i, x }; s.people.splice(+i, 1); }, undo(s) { if (s.gone) s.people.splice(s.gone.i, 0, s.gone.x); s.gone = null; },
+    follow(s) { s.v = 'follow'; },
+    practise(s) { const seen = s.order.slice(0, 3); s.order = [...Lab.shuffle(TALKS.map((x, i) => i).filter(i => !seen.includes(i))), ...seen]; s.at = 0; s.pick = -1; s.v = 'talk'; s.step = 'f0'; },
+    pickup(s, i) { s.pick = +i; setTimeout(() => document.getElementById('reply')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), 0); },
+    nextfriend(s) { if (s.at >= 2) { s.v = 'talked'; return; } s.at++; s.pick = -1; s.step = 'f' + s.at; },
+    group(s) { s.v = 'group'; }, size(s, d) { s.size = Math.max(2, Math.min(12, s.size + +d)); },
+    deal(s) { s.round = 0; s.turn = 0; s.deck = []; deal(s); s.v = 'table'; },
+    minute(s) { Lab.sound(); s.t0 = Date.now(); },
+    swap(s) { const st = s.step; deal(s); s.step = st; },
+    pass(s) { if (s.turn < s.size - 1) s.turn++; else if (s.round < 2) { s.round++; s.turn = 0; s.deck = []; } else { s.v = 'tabled'; return; } deal(s); },
+    endtable(s) { s.t0 = 0; s.v = 'tabled'; }
+  }
+};
+const api = Lab.app(def);
+// A phone can keep this open overnight without reloading it. Then it isn't "Phone away now" any more.
+document.addEventListener('visibilitychange', () => { const s = api.state; if (!document.hidden && s.v === 'away' && s.day !== Lab.today()) { s.v = 'went'; api.draw(true); } });
+addEventListener('pagehide', still);
+}
+</script></body></html>

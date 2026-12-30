@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#f0532d">
+<title>One fill</title><link rel="icon" href="art.svg"><link rel="stylesheet" href="../base.css">
+<style>
+:root{--bg:#f0532d;--ink:#23123d;--go:#23123d;--go-ink:#fff8e1;--soft:rgba(35,18,61,.2)}
+.bar{display:grid;grid-template-columns:52px repeat(16,minmax(0,1fr));gap:3px;align-items:center;font-size:13px;font-weight:700}
+.bar i{height:26px;border-radius:5px;background:#e6dcc0}
+.bar i.hit{background:#23123d}.bar i.now{box-shadow:0 0 0 3px #f0532d}.bar span{text-align:center}.bar span:nth-child(17n+1){text-align:left}
+.note{font-size:20px;font-weight:700}
+.bpm{font-size:56px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.nudge{display:grid;grid-template-columns:56px 1fr 56px;gap:12px;align-items:center;margin:8px 0 16px}.nudge button{padding:0;font-size:24px}
+</style></head><body><div class="wrap"><main id="app"></main></div>
+<script src="../base.js"></script>
+<script>
+{
+const { esc } = Lab;
+// 16 steps to a bar. h hi-hat, s snare, t high tom, f floor tom, k kick.
+const FILLS = [
+  { n: 'Last beat on the snare', d: 'The groove carries on, then four quick snares.', h: 'x.x.x.x.x.x.....', s: '....x.......xxxx', k: 'x.......x.......' },
+  { n: 'Snare, then down the toms', d: 'Two beats on the snare, one on each tom.', s: 'x.x.x.x.........', t: '........x.x.....', f: '............x.x.', k: 'x...............' },
+  { n: 'Sixteenths round the kit', d: 'Four on each drum. Keep the hands even.', s: 'xxxx............', t: '....xxxx........', f: '........xxxx....', k: 'x...........x...' },
+  { n: 'Hands and foot', hard: 1, d: 'Two hands, then the kick. Say it: right, left, foot.', s: 'xx.xx.xx.xx.xx..', k: '..x..x..x..x..x.' },
+  { n: 'Leave a gap', hard: 1, d: 'The silence is part of it. Don’t rush to fill it.', s: 'x..x..x.....x...', f: '..............x.', k: '...........x....' }
+];
+const GROOVE = { h: 'x.x.x.x.x.x.x.x.', s: '....x.......x...', k: 'x.......x.x.....' };
+const VOICES = [['h', 'Hi-hat'], ['s', 'Snare'], ['t', 'Tom'], ['f', 'Floor'], ['k', 'Kick']];
+const COUNT = '1e&a2e&a3e&a4e&a';
+
+let play = null;                                   // not saved: { next, step, timer, shown }
+const noise = c => { const b = c.createBuffer(1, c.sampleRate * .3, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
+let hiss = null;
+const hit = (v, t) => {
+  const c = Lab.sound(); if (!c) return; hiss ??= noise(c);
+  const g = c.createGain(); g.connect(c.destination);
+  const env = (a, len) => { g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(.001, t + len); };
+  if (v === 'h' || v === 's') { const n = c.createBufferSource(), f = c.createBiquadFilter(); n.buffer = hiss; f.type = 'highpass'; f.frequency.value = v === 'h' ? 8000 : 1500; n.connect(f).connect(g); env(v === 'h' ? .14 : .4, v === 'h' ? .05 : .16); n.start(t); n.stop(t + .3); }
+  if (v !== 'h') { const o = c.createOscillator(), [a, b, len] = { s: [220, 160, .1], t: [240, 150, .22], f: [140, 80, .3], k: [140, 45, .22] }[v]; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len * .7); if (v !== 's') env(v === 'k' ? .9 : .6, len); o.connect(g); o.start(t); o.stop(t + len); }
+};
+const bars = s => s.only ? [FILLS[s.fill]] : [GROOVE, GROOVE, GROOVE, FILLS[s.fill]];
+const stop = () => { if (play) clearInterval(play.timer); play = null; Lab.awake(false); };
+const go = s => {
+  const c = Lab.sound(); stop(); if (!c) return; Lab.awake(true);
+  play = { next: c.currentTime + .12, step: 0, queue: [] };
+  play.timer = setInterval(() => {                 // schedule a little ahead by the audio clock, so it can't drift
+    if (play.next < c.currentTime - .3) play.next = c.currentTime + .1;
+    while (play.next < c.currentTime + .15) {
+      const list = bars(s), bar = list[Math.floor(play.step / 16) % list.length], i = play.step % 16;
+      for (const [v] of VOICES) if (bar[v]?.[i] === 'x') hit(v, play.next);
+      play.queue.push([play.next, i, bar !== GROOVE]); play.next += 60 / s.bpm / 4; play.step++;
+    }
+    while (play.queue[1] && play.queue[1][0] <= c.currentTime) play.queue.shift();
+    const [, i, inFill] = play.queue[0] || [];
+    document.querySelectorAll('.bar i').forEach(x => x.classList.toggle('now', inFill && +x.dataset.n === i));
+    const w = document.getElementById('where'); if (w) w.textContent = inFill ? 'Fill' : 'Groove';
+  }, 25);
+};
+// at: the speed each fill was left at. notes: one line per fill. recent: the fill last worked on.
+const keep = s => { s.at[s.fill] = s.bpm; s.recent = s.fill; };
+const finish = s => { stop(); keep(s); s.note = s.notes[s.fill] || ''; s.v = 'done'; };
+const next = s => s.clean >= 2 ? 'Got it, that’s three' : s.bpm >= 140 ? 'Got it, same again' : `Got it, ${Math.min(140, s.bpm + 4)} next`;
+const grid = f => `<div class="bar" role="img" aria-label="${esc(f.n)}: ${VOICES.filter(([v]) => f[v]).map(([v, name]) => `${name} on ${[...f[v]].map((x, i) => x === 'x' ? i + 1 : 0).filter(Boolean).join(', ')}`).join('; ')} of 16 steps">${VOICES.filter(([v]) => f[v]?.includes('x')).map(([v, name]) => `<span>${name}</span>${[...f[v]].map((x, i) => `<i data-n="${i}" class="${x === 'x' ? 'hit' : ''}"></i>`).join('')}`).join('')}<span></span>${[...COUNT].map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
+
+Lab.app({
+  id: 'fill', title: 'One fill',
+  about: 'A bet that practice feels like starting again because nothing remembers where you stopped. This opens at the speed you left. It helped if you came back to the same fill a second time.',
+  fresh: () => ({ v: 'start', fill: 0, bpm: 60, only: false, clean: 0, said: '', at: {}, notes: {}, note: '', recent: null }),
+  leave: stop,
+  fix(s) {
+    const own = (o, good) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([i, x]) => Object.hasOwn(FILLS, i) && good(x)));
+    s.at = own(s.at, b => Number.isInteger(b) && b >= 40 && b <= 140); s.notes = own(s.notes, x => typeof x === 'string'); for (const i in s.notes) s.notes[i] = s.notes[i].slice(0, 120);
+    if (!Number.isInteger(s.fill) || !FILLS[s.fill]) s.fill = 0; if (!Object.hasOwn(s.at, s.recent)) s.recent = null;
+    if (!(Number.isInteger(s.bpm) && s.bpm >= 40 && s.bpm <= 140)) s.bpm = 60;
+    s.only = s.only === true; s.clean = 0; s.said = ''; s.note = s.notes[s.fill] || ''; if (s.v === 'play' || (s.v === 'done' && s.recent !== s.fill)) s.v = 'start';
+  },
+  views: {
+    start: s => { const r = s.recent, on = r !== null; return `<img class="art" src="art.svg" alt=""><h1>${on ? `Pick up at ${s.at[r]}` : 'One fill, slowly'}</h1>
+      <p>${on ? `Last time: ${esc(FILLS[r].n)}.` : 'Three bars of groove, then the fill, round and round. Play along on the kit, a pad or your knees.'}</p>${on && s.notes[r] ? `<p class="note">${esc(s.notes[r])}</p>` : ''}
+      <button class="go" data-a="begin" style="width:100%">${on ? 'Carry on' : 'Start with an easy one'}</button>
+      <h2>Or choose a fill</h2><div class="stack">${FILLS.map((f, i) => `<button data-a="choose" data-i="${i}" aria-pressed="${r === i}">${esc(f.n)}${f.hard ? ' (harder)' : ''}${s.at[i] ? `, ${s.at[i]}` : ''}</button>`).join('')}</div>`; },
+    play: s => `<h1>${esc(FILLS[s.fill].n)}</h1><p>${esc(FILLS[s.fill].d)}</p><div class="card">${grid(FILLS[s.fill])}</div>
+      <div class="row"><span><span class="bpm" id="bpm">${s.bpm}</span> beats a minute</span><b id="where"></b></div>
+      <div class="nudge"><button data-a="slower" aria-label="Slower">–</button><input type="range" id="tempo" min="40" max="140" data-f="bpm" value="${s.bpm}" aria-label="Speed"><button data-a="faster" aria-label="Faster">+</button></div>
+      <div class="two"><button class="go" data-a="toggle" id="toggle">${play ? 'Stop' : 'Play'}</button><button data-a="only" aria-pressed="${s.only}">Fill only</button></div>
+      <p class="small">No sound? Check the silent switch on the side of the phone.</p><h2>How was that go?</h2><div class="stack"><button data-a="clean">${next(s)}</button><button data-a="again">Nearly, same again</button><button data-a="fast">Too fast, slow down</button></div>
+      <p role="status">${esc(s.said)}</p><button class="plain" data-a="finish">That’s enough for now</button>`,
+    done: s => `<h1>Done. Put the phone down.</h1><p>${esc(FILLS[s.fill].n)} is waiting at <b>${s.bpm}</b>. Next time starts there, not at the beginning.</p>
+      <label for="note">A note for next time, if you want one</label><input id="note" data-f="note" maxlength="120" value="${esc(s.note)}" placeholder="Watch the left hand">
+      <div class="stack"><button class="go" data-a="home">Finish</button><button data-a="begin">One more go</button></div>`
+  },
+  typed(s, f) {
+    if (f === 'note') s.notes[s.fill] = s.note.trim().slice(0, 120);
+    if (f === 'bpm') { s.clean = 0; s.said = ''; keep(s); const said = document.querySelector('#app [role=status]'); if (said) said.textContent = ''; document.getElementById('bpm').textContent = s.bpm; const b = document.querySelector('[data-a=clean]'); if (b) b.textContent = next(s); }
+  },
+  actions: {
+    begin(s) { s.fill = s.recent ?? 0; s.bpm = s.at[s.fill] || 60; s.v = 'play'; s.clean = 0; s.said = ''; },
+    choose(s, i) { s.fill = +i; s.bpm = s.at[i] || 60; s.v = 'play'; s.clean = 0; s.said = ''; },
+    toggle(s) { if (play) stop(); else { keep(s); go(s); } }, only(s) { s.only = !s.only; if (play) go(s); },
+    slower(s) { s.bpm = Math.max(40, s.bpm - 2); s.clean = 0; s.said = ''; keep(s); }, faster(s) { s.bpm = Math.min(140, s.bpm + 2); s.clean = 0; s.said = ''; keep(s); },
+    clean(s) { s.clean++; if (s.clean >= 3) return finish(s); s.bpm = Math.min(140, s.bpm + 4); keep(s); s.said = 'Good. A touch quicker now.'; },
+    again(s) { keep(s); s.said = `Same speed, ${s.bpm}. Four more times round.`; },
+    fast(s) { s.clean = 0; s.bpm = Math.max(40, s.bpm - 6); keep(s); s.said = `Down to ${s.bpm}. Slow is how it gets even.`; },
+    finish(s) { finish(s); },
+    home(s) { s.v = 'start'; }
+  }
+});
+addEventListener('pagehide', stop);
+}
+</script></body></html>
